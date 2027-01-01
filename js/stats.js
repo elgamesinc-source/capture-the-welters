@@ -13,12 +13,16 @@ const look = new IntersectionObserver((seen) => seen.forEach((e) => {
   look.unobserve(e.target);
   const to = values[e.target.dataset.n], from = performance.now();
   if (calm) return;
+  let done = false;
+  const end = () => { done = true; e.target.textContent = n(to); };
   const step = () => {
+    if (done) return;
     const u = Math.min((performance.now() - from) / 1100, 1);
     e.target.textContent = n(to * (1 - (1 - u) ** 4));
-    if (u < 1) requestAnimationFrame(step); else e.target.textContent = n(to);
+    if (u < 1) requestAnimationFrame(step); else end();
   };
   step();
+  setTimeout(end, 1200); // a browser may stop drawing half way: the real number always stands
 }), { threshold: 0.4 });
 for (const el of document.querySelectorAll("[data-n]")) { el.textContent = n(values[el.dataset.n]); look.observe(el); }
 
