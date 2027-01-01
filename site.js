@@ -65,6 +65,13 @@
         button.setAttribute("aria-label", `Reveal the rarest Welter in ${ZONES[z].name}`);
         button.onclick = () => { shown.add(name); li.replaceWith(card(z, at, best)); };
         li.append(button);
+      } else {
+        // (js/app.js opens it in 3D, where the browser can.)
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.welter = name;
+        button.setAttribute("aria-label", `See ${name.toLowerCase()} in 3D`);
+        li.append(button);
       }
       return li;
     };

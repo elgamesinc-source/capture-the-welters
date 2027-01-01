@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="no3d">
 <head>
 <meta charset="utf-8">
 <title>Capture the Welters</title>
@@ -18,15 +18,18 @@
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Nunito:wght@600;700;800;900&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="play.css">
 </head>
 <body>
 <a class="skip" href="#play">Skip to how to play</a>
 <nav aria-label="Main"><div class="in">
   <a class="home" href="index.html"><img src="img/logo.webp" width="1000" height="360" alt="Capture the Welters, home"></a>
+  <a class="l" href="#catch">Try it</a>
   <a class="l" href="#play">How to play</a>
   <a class="l" href="#welters">Welters</a>
   <a class="l" href="#events">Events</a>
   <a class="l keep" href="updates.html">Updates</a>
+  <button id="sound" class="ear" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="on" d="M16 8c2 2 2 6 0 8M18.5 5.5c4 4 4 9 0 13"/><path class="no" d="M16 9l6 6M22 9l-6 6"/></svg></button>
   <a class="btn" href="https://www.roblox.com/games/110198467878210/Capture-the-Welters">Play</a>
 </div></nav>
 
@@ -36,11 +39,31 @@
     <p>Throw your lasso. Catch giant Welters. Fill your pen.</p>
     <a class="btn play" href="https://www.roblox.com/games/110198467878210/Capture-the-Welters"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg>Play on Roblox</a>
     <small>Free on phone, tablet, computer and console</small>
+    <a class="down" href="#catch">Or throw a lasso right here</a>
   </div></div>
   <picture><source media="(max-width:900px)" srcset="img/hero-tall.webp"><img src="img/hero.webp" width="1672" height="941" alt="A hunter swings a golden lasso at five giant block-built Welters charging out of the hills"></picture>
+  <button class="shoe" data-shoe="top" type="button" hidden aria-label="A golden horseshoe"></button>
 </header>
 
 <main>
+<section class="catch" id="catch" aria-label="Lasso game">
+<div id="game" class="loading" data-view="lane" hidden>
+  <canvas aria-label="A lane with Welters running across it. Tap one to throw your lasso."></canvas>
+  <div class="hud">
+    <div class="cash"><b>$0</b><span>+$0 a second</span><em class="lucky" hidden></em></div>
+    <div class="where"><button type="button" data-back aria-label="Zone before">‹</button><b>Farm</b><button type="button" data-on aria-label="Next zone">›</button></div>
+    <button type="button" class="mine" data-pen aria-pressed="false"><em>My pen</em><i>0</i></button>
+    <button type="button" class="open"><b>Open Forest</b><span></span></button>
+  </div>
+  <div class="title"><h2>Catch one right here</h2><p>Tap a Welter, then tap on the green.</p></div>
+  <p class="tip" role="status"></p>
+  <div class="label" hidden></div>
+  <div class="bar" hidden><div><s></s><i></i></div><button type="button" class="btn play tapper">Tap!</button></div>
+  <div class="rows" role="group" aria-label="Throw your lasso"><button type="button" class="btn">Near</button><button type="button" class="btn">Middle <small>3x luck</small></button><button type="button" class="btn play">Far <small>10x luck</small></button></div>
+  <div class="card" hidden><h3></h3><p></p><small></small><div><button type="button" class="btn play" data-again>Throw again</button><button type="button" class="btn plain" data-spin>Spin it in 3D</button></div></div>
+</div>
+</section>
+
 <section class="band next" id="next-newyear"><div class="in">
   <figure><img src="img/newyear.webp" width="1400" height="788" alt="The Firework Beast flies over the lane at night while hunters watch from a hill"></figure>
   <div>
@@ -76,14 +99,14 @@
   </ol>
   <div class="film">
     <video id="film" src="img/play.mp4" poster="img/play.jpg" width="960" height="540" muted loop playsinline preload="metadata" aria-label="Gameplay: aiming in the Space zone, the lasso flying down the lane, and a Glacier Starscorp bursting free"></video>
-    <div><h3>From the farm to space</h3><p>All 22 zones sit on one long lane. Your rope flies past every one of them on the way to the Welter you picked.</p><button class="btn plain" id="film-button" type="button">Pause the clip</button></div>
+    <div><h3>From the farm to space</h3><p>All 22 zones sit on one long lane. Your rope flies past every one of them on the way to the Welter you picked.</p><button class="btn plain" id="film-button" type="button">Pause the clip</button><button class="shoe" data-shoe="play" type="button" hidden aria-label="A golden horseshoe"></button></div>
   </div>
 </div></section>
 
 <section class="band grass" id="welters"><div class="in">
   <h2>Meet all 452 Welters</h2>
-  <p class="lead">Pick a zone. The rarest one in each is hidden until you tap it.</p>
-  <div class="tools"><input id="find" type="search" placeholder="Search by name" aria-label="Search Welters by name" autocomplete="off"></div>
+  <p class="lead"><span class="only3d">Tap any Welter to spin it in 3D, try on all 26 coats and see what it pays.</span> The rarest one in each zone is hidden until you tap it.</p>
+  <div class="tools"><input id="find" type="search" placeholder="Search by name" aria-label="Search Welters by name" autocomplete="off"><button class="btn" id="any" type="button" hidden>Surprise me</button><output id="caught" hidden></output></div>
   <div class="zones" id="zones" role="group" aria-label="Zones"></div>
   <div class="zone" aria-live="polite"><h3 id="zone-name">Farm</h3><b id="zone-note"></b></div>
   <ul class="pack" id="pack"></ul>
@@ -95,39 +118,42 @@
     <h2>Coats and mutations make them worth more</h2>
     <p class="lead">There are 26 coats, from Rusted to Celestial. A Welter can have mutations on top, and every one pays extra. A big Celestial Galaxiath can make $123Qa a second, even before its first mutation.</p>
     <img class="art" src="img/galaxiath.webp" width="1200" height="675" loading="lazy" alt="A hunter holds the rope of a gold and white Celestial Galaxiath">
+    <button class="btn" type="button" data-welter="GALAXIATH" data-coat="celestial" data-muts="colossal">Spin the biggest one</button><button class="shoe" data-shoe="dirt" type="button" hidden aria-label="A golden horseshoe"></button>
   </div>
-  <div><h3 style="margin-bottom:14px">What a mutation multiplies</h3><ul class="bars" id="bars">
-    <li>Colossal<div><s style="width:78%;background:#ff4040"></s>5x</div></li>
-    <li>Glitched<div><s style="width:70%;background:#4ae828"></s>4.5x</div></li>
-    <li>Void<div><s style="width:62%;background:#b854ff"></s>4x</div></li>
-    <li>Storm<div><s style="width:55%;background:#4096ff"></s>3.5x</div></li>
-    <li>Golden<div><s style="width:55%;background:#ffce32"></s>3.5x</div></li>
-    <li>Inferno<div><s style="width:47%;background:#ff821e"></s>3x</div></li>
-    <li>Toxic<div><s style="width:39%;background:#a5e01a"></s>2.5x</div></li>
-    <li>Frost<div><s style="width:39%;background:#9be8ff"></s>2.5x</div></li>
-    <li>Shadow<div><s style="width:31%;background:#7d62c4"></s>2x</div></li>
-    <li>Twister<div><s style="width:31%;background:#c9d3de"></s>2x</div></li>
-    <li>King<div><s style="width:31%;background:#ffb000"></s>2x</div></li>
-    <li>Huge<div><s style="width:23%;background:#ff9d9d"></s>1.5x</div></li>
+  <div><h3 style="margin-bottom:14px">What a mutation multiplies</h3><p class="try">Tap one to see it in 3D.</p><ul class="bars" id="bars">
+    <li><button type="button" data-mut="colossal">Colossal</button><div><s style="width:78%;background:#ff4040"></s>5x</div></li>
+    <li><button type="button" data-mut="glitched">Glitched</button><div><s style="width:70%;background:#4ae828"></s>4.5x</div></li>
+    <li><button type="button" data-mut="void">Void</button><div><s style="width:62%;background:#b854ff"></s>4x</div></li>
+    <li><button type="button" data-mut="storm">Storm</button><div><s style="width:55%;background:#4096ff"></s>3.5x</div></li>
+    <li><button type="button" data-mut="golden">Golden</button><div><s style="width:55%;background:#ffce32"></s>3.5x</div></li>
+    <li><button type="button" data-mut="inferno">Inferno</button><div><s style="width:47%;background:#ff821e"></s>3x</div></li>
+    <li><button type="button" data-mut="toxic">Toxic</button><div><s style="width:39%;background:#a5e01a"></s>2.5x</div></li>
+    <li><button type="button" data-mut="frost">Frost</button><div><s style="width:39%;background:#9be8ff"></s>2.5x</div></li>
+    <li><button type="button" data-mut="shadow">Shadow</button><div><s style="width:31%;background:#7d62c4"></s>2x</div></li>
+    <li><button type="button" data-mut="twister">Twister</button><div><s style="width:31%;background:#c9d3de"></s>2x</div></li>
+    <li><button type="button" data-mut="king">King</button><div><s style="width:31%;background:#ffb000"></s>2x</div></li>
+    <li><button type="button" data-mut="huge">Huge</button><div><s style="width:23%;background:#ff9d9d"></s>1.5x</div></li>
   </ul></div>
 </div></section>
 
+<section class="band quizband" id="quiz" hidden><div class="in"><div><h2>Which Welter are you?</h2><p class="lead">Five quick questions. One of 452 is you.</p></div><button class="btn" type="button">Find out</button><button class="shoe" data-shoe="quiz" type="button" hidden aria-label="A golden horseshoe"></button></div></section>
+
 <section class="band party" id="events"><div class="in">
   <h2>Anything can fall out of the sky</h2>
-  <p class="lead">Lucky Minute comes around every few minutes. Most of the others are started live by the people who make the game, and sometimes you vote on which one.</p>
+  <p class="lead">Lucky Minute comes around every few minutes. Most of the others are started live by the people who make the game, and sometimes you vote on which one. <b class="only3d">Tap one to set it off on this page.</b></p>
   <ul class="cards">
-    <li><img src="img/event-dragons.webp" loading="lazy" alt=""><h3>Dragons!</h3><p>Leap above the clouds and ride one home.</p></li>
-    <li><img src="img/event-tug.webp" loading="lazy" alt=""><h3>Giant Tug</h3><p>Everybody grabs a rope and pulls.</p></li>
-    <li><img src="img/event-rain.webp" loading="lazy" alt=""><h3>Money Rain</h3><p>Run into the bags before they are gone.</p></li>
-    <li><img src="img/event-meteor.webp" loading="lazy" alt=""><h3>Meteor Shower</h3><p>Break the space rocks open.</p></li>
-    <li><img src="img/event-moon.webp" loading="lazy" alt=""><h3>Moon Party</h3><p>Jump way too high and grab the bags.</p></li>
-    <li><img src="img/event-mutation.webp" loading="lazy" alt=""><h3>Mutation Storm</h3><p>Catch one now and see what it became.</p></li>
-    <li><img src="img/event-lightning.webp" loading="lazy" alt=""><h3>Lightning Storm</h3><p>Fill your pen. Bolts mutate your Welters.</p></li>
-    <li><img src="img/event-hole.webp" loading="lazy" alt=""><h3>Black Hole</h3><p>It pulls on your pen and leaves Void behind.</p></li>
-    <li><img src="img/event-growth.webp" loading="lazy" alt=""><h3>Growth Storm</h3><p>Everything you catch grows huge.</p></li>
-    <li><img src="img/event-gold.webp" loading="lazy" alt=""><h3>Gold Rush</h3><p>Gold lands on your Welters and stays.</p></li>
-    <li><img src="img/event-disco.webp" loading="lazy" alt=""><h3>Disco Party</h3><p>The whole server dances.</p></li>
-    <li><img src="img/event-lucky.webp" loading="lazy" alt=""><h3>Lucky Minute</h3><p>Every throw counts double for luck.</p></li>
+    <li><button type="button" data-event="dragons"><img src="img/event-dragons.webp" loading="lazy" alt=""><strong>Dragons!</strong></button><p>Leap above the clouds and ride one home.</p></li>
+    <li><button type="button" data-event="tug"><img src="img/event-tug.webp" loading="lazy" alt=""><strong>Giant Tug</strong></button><p>Everybody grabs a rope and pulls.</p></li>
+    <li><button type="button" data-event="rain"><img src="img/event-rain.webp" loading="lazy" alt=""><strong>Money Rain</strong></button><p>Run into the bags before they are gone.</p></li>
+    <li><button type="button" data-event="meteor"><img src="img/event-meteor.webp" loading="lazy" alt=""><strong>Meteor Shower</strong></button><p>Break the space rocks open.</p></li>
+    <li><button type="button" data-event="moon"><img src="img/event-moon.webp" loading="lazy" alt=""><strong>Moon Party</strong></button><p>Jump way too high and grab the bags.</p></li>
+    <li><button type="button" data-event="mutation"><img src="img/event-mutation.webp" loading="lazy" alt=""><strong>Mutation Storm</strong></button><p>Catch one now and see what it became.</p></li>
+    <li><button type="button" data-event="lightning"><img src="img/event-lightning.webp" loading="lazy" alt=""><strong>Lightning Storm</strong></button><p>Fill your pen. Bolts mutate your Welters.</p></li>
+    <li><button type="button" data-event="hole"><img src="img/event-hole.webp" loading="lazy" alt=""><strong>Black Hole</strong></button><p>It pulls on your pen and leaves Void behind.</p></li>
+    <li><button type="button" data-event="growth"><img src="img/event-growth.webp" loading="lazy" alt=""><strong>Growth Storm</strong></button><p>Everything you catch grows huge.</p></li>
+    <li><button type="button" data-event="gold"><img src="img/event-gold.webp" loading="lazy" alt=""><strong>Gold Rush</strong></button><p>Gold lands on your Welters and stays.</p></li>
+    <li><button type="button" data-event="disco"><img src="img/event-disco.webp" loading="lazy" alt=""><strong>Disco Party</strong></button><p>The whole server dances.</p></li>
+    <li><button type="button" data-event="lucky"><img src="img/event-lucky.webp" loading="lazy" alt=""><strong>Lucky Minute</strong></button><p>Every throw counts double for luck.</p></li>
   </ul>
 </div></section>
 
@@ -150,14 +176,16 @@
 </main>
 
 <footer class="foot" style="--c:var(--ink)"><div class="in">
-  <img src="img/logo.webp" width="1000" height="360" loading="lazy" alt="">
+  <div><img src="img/logo.webp" width="1000" height="360" loading="lazy" alt=""><button class="shoe" data-shoe="foot" type="button" hidden aria-label="A golden horseshoe"></button></div>
   <div>
     <nav aria-label="Footer"><a href="#play">How to play</a><a href="#welters">Welters</a><a href="#events">Events</a><a href="updates.html">Updates</a><a href="https://www.roblox.com/communities/65969237/Capture-the-Welters">Roblox group</a></nav>
     <p>Capture the Welters is made by elgamesinc. It is free to play, with optional items sold for Robux. This site has no accounts and asks for no information about you.</p>
+    <p>The lasso game on this page is just for fun. What you catch here stays in this browser and is not in the real game.</p>
     <p>Roblox is a trademark of Roblox Corporation. This site is not made, sponsored or endorsed by Roblox Corporation.</p>
   </div>
 </div></footer>
 <script src="zones.js"></script>
 <script src="site.js"></script>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>
