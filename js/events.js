@@ -3,7 +3,6 @@
 import { Boxes, Stage, add, lerp3, loop, rgb } from "./gl.js";
 import { Actor, Bits, PARTY, animalOf, auras, between, calm, pick, say, shade } from "./world.js";
 import { keep, money, mutatePen, rate, save, store, titleOf } from "./save.js";
-import { boost } from "./game.js";
 import { play } from "./sound.js";
 
 const PX = 0.1; // how big a pixel is up here
@@ -98,7 +97,7 @@ const EVENTS = {
     return { frame(dt) { for (const a of all) { a.at[0] += a.v[0] * dt; a.at[1] += a.v[1] * dt; a.v[0] *= 1 - dt * 0.4; a.v[1] += (7 - a.v[1]) * dt * 0.5; a.roll += a.spin * dt; a.yaw += dt * 0.5; a.input = { speed: 5 }; a.step(dt); a.draw(stage, false); } const mr = w < 700 ? 6 : 10, up = Math.min(1, t / 1.5, Math.max(0, 14 - t)), mx = edge().x * 0.68, my = edge().y * (1.9 - 1.25 * up); for (let i = 0; i < 260; i++) { const v = Math.acos(1 - 2 * (i + 0.5) / 260), g = i * 2.4 + t * 0.12, dark = (i * 29) % 11 < 3; boxes.push(mx + Math.sin(v) * Math.cos(g) * mr, my + Math.cos(v) * mr, -22 + Math.sin(v) * Math.sin(g) * mr, mr * 0.24, mr * 0.24, mr * 0.24, dark ? [0.8, 0.78, 0.66] : [1, 0.97, 0.82], [0, -g, 0], 0.55); } for (let i = 0; i < 40; i++) { const s = 0.4 + (i % 3) * 0.25; boxes.push(((i * 37) % 100 / 50 - 1) * edge().x, ((i * 61) % 100 / 50 - 1) * edge().y, -14, s, s, s, [1, 1, 0.9], [0, 0, 0.78], 1, 1); } } };
   } },
   mutation: { name: "Mutation Storm!", how: "Your next catch here mutates!", time: 12, make() {
-    wash("linear-gradient(120deg,#3cff5a,#a42bff)", "color", 0.55); play("wind", 5); boost.mutation = true;
+    wash("linear-gradient(120deg,#3cff5a,#a42bff)", "color", 0.55); play("wind", 5);
     const els = calm.matches ? [] : pieces().filter((el) => el.matches("img,li,.btn")); let next = 0;
     return { frame(dt) { drops(46, [[0.3, 0.92, 0.18], [0.72, 0.33, 1], [0.85, 1, 0.7]], 0.9, 1.3); next -= dt; if (next < 0 && els.length && t < 10) { next = 0.55; const el = pick(els); undo.add(el); el.style.transition = "filter .4s,transform .4s"; el.style.filter = `hue-rotate(${between(60, 300)}deg) saturate(1.6)`; el.style.transform = `skew(${between(-5, 5)}deg) scale(${between(0.96, 1.07)})`; play("pop", Math.floor(between(0, 9))); } } };
   } },
@@ -152,7 +151,7 @@ const EVENTS = {
     } };
   } },
   lucky: { name: "Lucky Minute!", how: "Double luck in the lasso game for 60 seconds!", time: 9, make() {
-    boost.luck = 2; boost.until = Date.now() + 60000; play("shoe"); wash("linear-gradient(#ffd23a,#35c61f)", "soft-light", 0.7);
+    play("shoe"); wash("linear-gradient(#ffd23a,#35c61f)", "soft-light", 0.7);
     return { frame() { for (let i = 0; i < 16; i++) { const u = (t * 0.16 + i / 16) % 1, x = ((i * 47) % 100 / 50 - 1) * edge().x, y = (u * 2 - 1) * (edge().y + 8), g = t * 1.4 + i; for (let k = 0; k < 9; k++) { const q = 0.8 + k / 8 * 4.68, px = Math.sin(q) * 2.9, py = -Math.cos(q) * 3.7; boxes.push(x + px * Math.cos(g), y + py, px * Math.sin(g), 1.5, 1.5, 1, GOLD, [0, -g, 0], 0.45); } } }, end() { if (document.querySelector("#game")) say("grin", "Your luck in the lasso game is doubled. Go throw one, quick!", 6); } };
   } },
 };

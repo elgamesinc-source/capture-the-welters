@@ -24,10 +24,11 @@
 <a class="skip" href="#play">Skip to how to play</a>
 <nav aria-label="Main"><div class="in">
   <a class="home" href="index.html"><img src="img/logo.webp" width="1000" height="360" alt="Capture the Welters, home"></a>
-  <a class="l" href="#catch">Try it</a>
+  <a class="l keep" href="play.html">Play here</a>
   <a class="l" href="#play">How to play</a>
   <a class="l" href="#welters">Welters</a>
   <a class="l" href="#events">Events</a>
+  <a class="l keep" href="stats.html">Stats</a>
   <a class="l keep" href="updates.html">Updates</a>
   <button id="sound" class="ear" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="on" d="M16 8c2 2 2 6 0 8M18.5 5.5c4 4 4 9 0 13"/><path class="no" d="M16 9l6 6M22 9l-6 6"/></svg></button>
   <a class="btn" href="https://www.roblox.com/games/110198467878210/Capture-the-Welters">Play</a>
@@ -39,30 +40,22 @@
     <p>Throw your lasso. Catch giant Welters. Fill your pen.</p>
     <a class="btn play" href="https://www.roblox.com/games/110198467878210/Capture-the-Welters"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg>Play on Roblox</a>
     <small>Free on phone, tablet, computer and console</small>
-    <a class="down" href="#catch">Or throw a lasso right here</a>
+    <a class="down" href="play.html">Or play right here in your browser</a>
   </div></div>
   <picture><source media="(max-width:900px)" srcset="img/hero-tall.webp"><img src="img/hero.webp" width="1672" height="941" alt="A hunter swings a golden lasso at five giant block-built Welters charging out of the hills"></picture>
   <button class="shoe" data-shoe="top" type="button" hidden aria-label="A golden horseshoe"></button>
 </header>
 
 <main>
-<section class="catch" id="catch" aria-label="Lasso game">
-<div id="game" class="loading" data-view="lane" hidden>
-  <canvas aria-label="A lane with Welters running across it. Tap one to throw your lasso."></canvas>
-  <div class="hud">
-    <div class="cash"><b>$0</b><span>+$0 a second</span><em class="lucky" hidden></em></div>
-    <div class="where"><button type="button" data-back aria-label="Zone before">‹</button><b>Farm</b><button type="button" data-on aria-label="Next zone">›</button></div>
-    <button type="button" class="mine" data-pen aria-pressed="false"><em>My pen</em><i>0</i></button>
-    <button type="button" class="open"><b>Open Forest</b><span></span></button>
+<section class="band here" id="catch"><div class="in">
+  <a class="shot" href="play.html" tabindex="-1" aria-hidden="true"><img src="img/catch.webp" width="1200" height="675" alt=""></a>
+  <div>
+    <h2>Play it right here</h2>
+    <p class="lead">Almost everything in the game, in your browser. Throw your lasso across all 22 zones, fill your pen, train, hatch pets, catch Kings and ride a dragon down from the sky.</p>
+    <a class="btn play" href="play.html"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg>Play here</a>
+    <p>Works on phones, tablets and computers. Nothing to install. It saves on your device and is separate from your Roblox game.</p>
   </div>
-  <div class="title"><h2>Catch one right here</h2><p>Tap a Welter, then tap on the green.</p></div>
-  <p class="tip" role="status"></p>
-  <div class="label" hidden></div>
-  <div class="bar" hidden><div><s></s><i></i></div><button type="button" class="btn play tapper">Tap!</button></div>
-  <div class="rows" role="group" aria-label="Throw your lasso"><button type="button" class="btn">Near</button><button type="button" class="btn">Middle <small>3x luck</small></button><button type="button" class="btn play">Far <small>10x luck</small></button></div>
-  <div class="card" hidden><h3></h3><p></p><small></small><div><button type="button" class="btn play" data-again>Throw again</button><button type="button" class="btn plain" data-spin>Spin it in 3D</button></div></div>
-</div>
-</section>
+</div></section>
 
 <section class="band next" id="next-newyear"><div class="in">
   <figure><img src="img/newyear.webp" width="1400" height="788" alt="The Firework Beast flies over the lane at night while hunters watch from a hill"></figure>
@@ -178,7 +171,7 @@
 <footer class="foot" style="--c:var(--ink)"><div class="in">
   <div><img src="img/logo.webp" width="1000" height="360" loading="lazy" alt=""><button class="shoe" data-shoe="foot" type="button" hidden aria-label="A golden horseshoe"></button></div>
   <div>
-    <nav aria-label="Footer"><a href="#play">How to play</a><a href="#welters">Welters</a><a href="#events">Events</a><a href="updates.html">Updates</a><a href="https://www.roblox.com/communities/65969237/Capture-the-Welters">Roblox group</a></nav>
+    <nav aria-label="Footer"><a href="play.html">Play here</a><a href="#play">How to play</a><a href="#welters">Welters</a><a href="#events">Events</a><a href="stats.html">Stats</a><a href="updates.html">Updates</a><a href="https://www.roblox.com/communities/65969237/Capture-the-Welters">Roblox group</a></nav>
     <p>Capture the Welters is made by elgamesinc. It is free to play, with optional items sold for Robux. This site has no accounts and asks for no information about you.</p>
     <p>The lasso game on this page is just for fun. What you catch here stays in this browser and is not in the real game.</p>
     <p>Roblox is a trademark of Roblox Corporation. This site is not made, sponsored or endorsed by Roblox Corporation.</p>

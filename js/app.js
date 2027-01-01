@@ -19,8 +19,6 @@ if (ear) {
 
 if (able) {
   const viewer = import("./viewer.js");
-  const game = $("#game");
-  if (game) { game.hidden = false; import("./game.js").then((m) => m.start(game)).catch((e) => { console.error(e); $("#catch").hidden = true; }); }
   viewer.then((m) => { m.fromLink(); addEventListener("hashchange", m.fromLink); });
 
   // The index: every card opens its Welter in 3D.
@@ -40,6 +38,8 @@ if (able) {
 }
 
 // ------------------------------------------- what you caught, in the index
+// (What you have caught in the web game, play.html, which keeps its own save.)
+try { for (const key of Object.keys(JSON.parse(localStorage.getItem("welters-ledge-1") || "{}").found || {})) { const [name, look] = key.split(":"); const w = [...WELTERS.keys()].find((k) => k.toLowerCase() === name.toLowerCase()); if (w && !isNaN(look)) save.caught[w] = Math.max(save.caught[w] || 0, +look); } } catch { /* a private window */ }
 const mark = () => { const n = Object.keys(save.caught).length, el = $("#caught"); if (el) { el.hidden = !n; el.textContent = `You caught ${n} of ${WELTERS.size} on this site`; } };
 onSave(mark); mark();
 
@@ -55,7 +55,7 @@ $$(".shoe").forEach((b) => {
     if (save.shoes.includes(id)) return;
     save.shoes.push(id); store(); gone(); play("shoe");
     const left = SHOES - save.shoes.length;
-    say(left ? "wow" : "cool", left ? `A golden horseshoe! ${left} more ${left === 1 ? "is" : "are"} hiding on this site.` : "All six! Your lasso here is gold now, with double luck. Go throw it.", left ? 6 : 10);
+    say(left ? "wow" : "cool", left ? `A golden horseshoe! ${left} more ${left === 1 ? "is" : "are"} hiding on this site.` : "All six! Your next throw in the web game gets double luck.", left ? 6 : 10);
   };
 });
 

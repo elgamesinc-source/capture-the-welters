@@ -1,5 +1,5 @@
 /* What js/ draws on: the lasso game, the 3D viewer, the events, the extras. */
-.no3d .only3d,.no3d [href="#catch"],.no3d .catch{display:none}
+.no3d .only3d{display:none}
 button{font:inherit;color:inherit}
 .ear{width:46px;height:46px;flex:none;border:0;border-radius:12px;background:#ffffff1f;cursor:pointer;display:grid;place-items:center;margin-left:4px}
 .ear:hover{background:#ffffff38}
@@ -43,62 +43,8 @@ button{font:inherit;color:inherit}
 .stump p{background:#fff;border:3px solid var(--ink);border-radius:18px;padding:14px 46px 14px 16px;font-weight:800;line-height:1.35;margin-bottom:12px}
 .stump button{position:absolute;right:4px;bottom:calc(50% - 16px);width:44px;height:44px;border:0;background:none;font-size:26px;font-weight:900;cursor:pointer}
 
-/* The lasso game. */
-#game{--top:#0a7dfb;--low:#a9e4ff;position:relative;height:clamp(560px,78vh,760px);background:linear-gradient(var(--top),var(--low) 42%);overflow:hidden;color:#fff;user-select:none;-webkit-user-select:none;border-block:6px solid var(--ink)}
-#game canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;outline-offset:-6px}
-#game.loading::after{content:"Calling the herd";position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);font:400 28px "Luckiest Guy",Impact,sans-serif;text-shadow:0 3px 0 var(--ink)}
-#game.broken::after{content:"The herd did not load. Refresh to try again."}
-.hud{position:absolute;inset:16px max(3vw,14px) auto;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:start;pointer-events:none}
-.hud>*{pointer-events:auto}
-.cash{justify-self:start;text-shadow:0 2px 0 var(--ink);pointer-events:none}
-.cash b{display:block;font:400 clamp(30px,3.4vw,44px)/1 "Luckiest Guy",Impact,sans-serif;color:#8dff5a;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill}
-.cash span{white-space:nowrap;font-weight:900;font-size:16px}
-.lucky{display:block;font-style:normal;font-weight:900;color:var(--gold)}
-.where{display:flex;align-items:center;gap:4px;background:var(--ink);border-radius:16px;padding:4px}
-.where b{font:400 22px/1 "Luckiest Guy",Impact,sans-serif;min-width:140px;text-align:center;padding-top:5px}
-.where button,.go{width:44px;height:44px;border:0;border-radius:12px;background:#ffffff24;font:900 30px/1 Nunito,sans-serif;cursor:pointer;padding:0 0 5px}
-.where button:disabled{opacity:.3;cursor:default}
-.mine{justify-self:end;display:flex;gap:10px;align-items:center;min-height:52px;background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:16px;padding:4px 8px 4px 16px;cursor:pointer;box-shadow:0 4px 0 var(--ink)}
-.mine em{font:400 20px/1 "Luckiest Guy",Impact,sans-serif;padding-top:4px}
-.mine i{font:900 17px/1 Nunito,sans-serif;background:var(--gold);border-radius:9px;min-width:34px;padding:8px 6px;text-align:center}
-.open{grid-column:3;justify-self:end;position:relative;overflow:hidden;min-height:44px;border:3px solid var(--ink);border-radius:14px;background:#dfe8ff;color:var(--ink);padding:6px 14px;cursor:pointer;display:flex;justify-content:center;gap:10px;align-items:center;font-weight:900}
-.open::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--p,0%);background:#8dea64;transition:width .3s}
-.open b,.open span{position:relative}
-.open:not(:disabled){background:var(--gold);animation:ready 1.2s infinite}
-.open:not(:disabled)::before{background:var(--gold)}
-.open:disabled{cursor:default}
-@keyframes ready{50%{transform:scale(1.06)}}
-.title{position:absolute;left:0;right:0;top:84px;text-align:center;pointer-events:none;transition:opacity .3s;padding:0 16px}
-.title h2{font-size:clamp(32px,4.2vw,54px);-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill}
-.title p{margin:6px auto 0;font-weight:900;font-size:19px;text-shadow:0 2px 0 var(--ink),0 0 8px var(--ink)}
-.played .title,.out .title,.out .rows,[data-view=pen] .title,[data-view=pen] .rows,#game.loading .title,#game.loading .rows{opacity:0;visibility:hidden}
-.out .hud .where,.out .hud .open,.out .hud .mine{opacity:.0;visibility:hidden}
-.tip{position:absolute;left:0;right:0;top:16%;text-align:center;max-width:none;pointer-events:none;font:400 clamp(34px,5vw,60px)/1 "Luckiest Guy",Impact,sans-serif;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;opacity:0;padding:0 16px;text-wrap:balance}
-.tip.on{animation:tip 1.9s both}
-@keyframes tip{0%{scale:.3;opacity:0}12%{scale:1.15;opacity:1}20%{scale:1}80%{opacity:1}100%{opacity:0}}
-.label{position:absolute;left:0;top:0;pointer-events:none;background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:8px 12px;text-align:center;white-space:nowrap}
-.label b{display:block;font:400 20px/1 "Luckiest Guy",Impact,sans-serif;padding-top:3px}
-.label span{display:inline-block;font-size:13px;font-weight:900;margin-top:4px}
-.label span[class]:not([class=""]){color:#fff;border-radius:99px;padding:1px 10px}
-.bar{position:absolute;inset:0;pointer-events:none}
-.bar div{position:absolute;left:max(7vw,20px);top:22%;bottom:18%;width:clamp(44px,5vw,58px);border:5px solid var(--ink);border-radius:18px;background:#e5342a;overflow:hidden}
-.bar s{position:absolute;inset:0;background:linear-gradient(#0000 calc(50% - var(--g)*2.2),#ff9d1e calc(50% - var(--g)*1.7),#ffd21e calc(50% - var(--g)),#35c61f calc(50% - var(--g)),#35c61f calc(50% - var(--g)*.34),#b6ff8a calc(50% - var(--g)*.34),#b6ff8a calc(50% + var(--g)*.34),#35c61f calc(50% + var(--g)*.34),#35c61f calc(50% + var(--g)),#ffd21e calc(50% + var(--g)),#ff9d1e calc(50% + var(--g)*1.7),#0000 calc(50% + var(--g)*2.2))}
-.bar i{position:absolute;left:-2px;right:-2px;height:12px;margin-bottom:-6px;background:#fff;border-block:4px solid var(--ink);box-sizing:content-box}
-.bar.no div{animation:shake .35s}
-.tapper{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);min-width:200px;pointer-events:auto;touch-action:manipulation}
-.tapper:hover{transform:translateX(-50%)}.tapper:active{transform:translate(-50%,5px)}
-.rows{position:absolute;left:0;right:0;bottom:24px;display:flex;justify-content:center;gap:14px;padding:0 12px;transition:opacity .2s}
-.rows .btn{flex-direction:column;gap:2px;min-width:132px;padding:12px 18px 8px;min-height:62px;font-size:24px}
-.rows small{font:900 14px/1 Nunito,sans-serif}
-.card{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(520px,calc(100% - 28px));background:#fff;color:var(--ink);border:4px solid var(--ink);border-top:12px solid var(--c,var(--gold));border-radius:22px;padding:16px 18px 20px;text-align:center;animation:card .45s cubic-bezier(.2,1.5,.4,1)}
-@keyframes card{from{opacity:0;translate:0 60px}}
-.card h3{font-size:clamp(26px,3.4vw,34px)}
-.card p{font-weight:900;font-size:20px;margin:6px auto 0}
-.card small{font-size:15px;font-weight:700}
-.card div{display:flex;gap:12px;justify-content:center;margin-top:14px;flex-wrap:wrap}
-.card .btn{min-height:54px;font-size:21px;padding:12px 22px 8px}
-
 /* One Welter in 3D. */
+.go{width:44px;height:44px;border:0;border-radius:12px;background:#ffffff24;font:900 30px/1 Nunito,sans-serif;cursor:pointer;padding:0 0 5px}
 dialog{border:0;padding:0;color:var(--ink);overscroll-behavior:contain}
 dialog::backdrop{background:#050b2bd9}
 .viewer{width:min(1180px,calc(100vw - 32px));height:min(760px,calc(100dvh - 32px));max-width:none;max-height:none;border-radius:26px;border:5px solid var(--ink);background:#fff;overflow:hidden;animation:card .35s cubic-bezier(.2,1.3,.4,1)}
@@ -184,18 +130,10 @@ dialog::backdrop{background:#050b2bd9}
 .pays{padding:10px 14px}
 }
 @media(max-width:760px){
-#game{height:min(700px,86svh)}
-.hud{grid-template-columns:1fr auto;inset:12px 12px auto;gap:10px}
-.where{grid-column:1/-1;grid-row:2;justify-self:center}.open{grid-column:1/-1;grid-row:3;justify-self:center}
-.cash b{font-size:32px}
-.title{top:204px}.title p{font-size:17px}
-.rows{gap:10px;bottom:18px}.rows .btn{min-width:0;flex:1;font-size:20px;padding:10px 8px 7px;min-height:62px;justify-content:flex-start;padding-top:14px}
-.bar div{left:16px;top:24%;bottom:20%}
 .stump i{width:84px;height:84px}.stump p{font-size:15px;padding:12px 44px 12px 14px}
 .sign{top:72px;padding:10px 10px 10px 16px;gap:12px;width:calc(100vw - 24px);justify-content:space-between}.sign b{font-size:22px}.sign span{font-size:15px}
 .answers{grid-template-columns:1fr}
 .cards strong{font-size:18px}
-.card .btn{flex:1 1 150px;padding-inline:10px}
 .do{gap:6px;padding:0 8px;bottom:10px}.do button{padding:8px 10px 4px;font-size:16px}
 .ear{margin-left:0}
 }

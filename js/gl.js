@@ -195,7 +195,8 @@ export class Stage {
   begin(eye, at, fov, near = 0.5, far = 900, clear = null) {
     const gl = this.gl;
     this.eye = eye;
-    this.view = mat.mul(mat.lens(fov, this.aspect, near, far), mat.look(eye, at));
+    this.look = mat.look(eye, at);
+    this.view = mat.mul(mat.lens(fov, this.aspect, near, far), this.look);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(...(clear || [0, 0, 0, 0]));
     gl.clearStencil(0);
@@ -239,7 +240,7 @@ export class Stage {
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, k, gl.NEAREST);
     this.coats.set(key, t);
     // (A phone's memory: the coats nobody has looked at lately go.)
-    if (this.coats.size > 60) { const [old, tex] = this.coats.entries().next().value; gl.deleteTexture(tex); this.coats.delete(old); }
+    if (this.coats.size > 120) { const [old, tex] = this.coats.entries().next().value; gl.deleteTexture(tex); this.coats.delete(old); }
     return t;
   }
   // `look`: { coat, tint: [r, g, b, a], flash, alpha, rim, rimColor }

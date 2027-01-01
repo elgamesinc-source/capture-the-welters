@@ -125,7 +125,8 @@ export class Bits {
   constructor() { this.list = []; }
   add(at, v, { c = [1, 1, 1], s = 0.5, life = 1, fall = 30, glow = 0, floor = -1e9 } = {}) { if (this.list.length < 420) this.list.push({ at: [...at], v: [...v], c, s, life, full: life, fall, glow, floor, spin: between(-6, 6), turn: between(0, 6) }); }
   burst(at, n, colors, { speed = 16, s = 0.6, up = 10, ...more } = {}) { for (let i = 0; i < n; i++) { const g = between(0, 6.283), r = between(0.3, 1) * speed; this.add(at, [Math.cos(g) * r, between(0.2, 1) * up + up * 0.4, Math.sin(g) * r], { c: pick(colors), s: between(0.5, 1.2) * s, life: between(0.7, 1.5), ...more }); } }
-  step(dt, boxes) {
+  // `eye`: nothing is drawn right in front of it.
+  step(dt, boxes, eye) {
     this.list = this.list.filter((p) => {
       p.life -= dt;
       if (p.life <= 0) return false;
@@ -134,7 +135,7 @@ export class Bits {
       if (p.at[1] < p.floor) { p.at[1] = p.floor; p.v[1] *= -0.4; p.v[0] *= 0.6; p.v[2] *= 0.6; }
       p.turn += p.spin * dt;
       const s = p.s * Math.min(1, p.life / p.full * 2.5);
-      boxes.push(...p.at, s, s, s, p.c, [p.turn, p.turn * 0.7, 0], p.glow);
+      if (!eye || Math.hypot(p.at[0] - eye[0], p.at[1] - eye[1], p.at[2] - eye[2]) > 4 + p.s * 5) boxes.push(...p.at, s, s, s, p.c, [p.turn, p.turn * 0.7, 0], p.glow);
       return true;
     });
   }

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en" class="no3d">
+<head>
+<meta charset="utf-8">
+<title>Capture the Welters stats</title>
+<meta name="claude:search" content="Live-game statistics for Capture the Welters, a free Roblox game about lassoing giant block animals: Robux earned, visits, players, hours played and Welters caught, with charts by day. Bold blue, gold and green bands with cartoon letters.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="How Capture the Welters is doing: Robux earned, visits, players, hours played and Welters caught.">
+<meta name="theme-color" content="#0b1a4a">
+<meta property="og:title" content="Capture the Welters stats">
+<meta property="og:description" content="Robux earned, visits, players, hours played and Welters caught.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://elgamesinc-source.github.io/capture-the-welters/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:url" content="https://elgamesinc-source.github.io/capture-the-welters/stats.html">
+<link rel="canonical" href="https://elgamesinc-source.github.io/capture-the-welters/stats.html">
+<link rel="icon" href="img/icon.webp">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="play.css">
+</head>
+<body>
+<a class="skip" href="#money">Skip to the numbers</a>
+<nav aria-label="Main"><div class="in">
+  <a class="home" href="index.html"><img src="img/logo.webp" width="1000" height="360" alt="Capture the Welters, home"></a>
+  <a class="l keep" href="play.html">Play here</a>
+  <a class="l" href="index.html#play">How to play</a>
+  <a class="l" href="index.html#welters">Welters</a>
+  <a class="l" href="index.html#events">Events</a>
+  <a class="l keep" href="stats.html" aria-current="page">Stats</a>
+  <a class="l keep" href="updates.html">Updates</a>
+  <button id="sound" class="ear" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="on" d="M16 8c2 2 2 6 0 8M18.5 5.5c4 4 4 9 0 13"/><path class="no" d="M16 9l6 6M22 9l-6 6"/></svg></button>
+  <a class="btn" href="https://www.roblox.com/games/110198467878210/Capture-the-Welters">Play</a>
+</div></nav>
+
+<main>
+<section class="band top"><div class="in"><h1>Stats</h1><p class="lead">The real numbers, straight from Roblox. Counted since the game opened on October 25, 2026.</p></div></section>
+
+<section class="band money" id="money"><div class="in">
+  <div>
+    <h2><b data-n="robux">4,843</b> Robux earned</h2>
+    <p>That is what we keep after Roblox takes its share. It comes to about <b id="dollars">$18.40</b> in real money, counted through <span id="through">December 31, 2026</span>.</p>
+  </div>
+  <figure class="chart" id="robux-chart"><figcaption>Robux earned each day</figcaption><div class="plot" tabindex="0" role="img" aria-label="Bar chart of Robux earned each day. Nearly all of it came after December 21, when the Ledge opened. The table below has every day."></div><div class="peek" hidden></div></figure>
+</div></section>
+
+<section class="band numbers"><div class="in">
+  <dl>
+    <div><dt>Visits</dt><dd data-n="visits">234,179</dd></div>
+    <div><dt>People who have played</dt><dd data-n="players">207,680</dd></div>
+    <div><dt>Hours played</dt><dd data-n="hours">16,962</dd></div>
+    <div><dt>Welters caught, at least</dt><dd data-n="caught">476,815</dd></div>
+    <div><dt>Most players at once</dt><dd data-n="peak">387</dd><dd class="small" id="peakday">November 1, 2026</dd></div>
+    <div><dt>Favorites</dt><dd data-n="favorites">1,457</dd></div>
+  </dl>
+  <div class="pair">
+    <figure class="chart" id="players-chart"><figcaption>Players each day</figcaption><div class="plot" tabindex="0" role="img" aria-label="Bar chart of players each day, between about 800 and 6,000. The table below has every day."></div><div class="peek" hidden></div></figure>
+    <figure class="chart" id="visits-chart"><figcaption>Visits so far</figcaption><div class="plot" tabindex="0" role="img" aria-label="Line chart of total visits, climbing from about 1,000 to over 234,000. The table below has every day."></div><div class="peek" hidden></div></figure>
+  </div>
+  <details><summary>Every day as a table</summary><div class="scroll"><table><thead><tr><th scope="col">Day</th><th scope="col">Robux</th><th scope="col">Players</th><th scope="col">Visits so far</th></tr></thead><tbody id="days"></tbody></table></div></details>
+</div></section>
+
+<section class="band grass most"><div class="in">
+  <div><h2>Most caught Welters</h2><p class="lead">Farm animals win by a mile. Everybody starts there.</p></div>
+  <ol id="top"></ol>
+  <p class="note">Numbers last updated <span id="updated">January 1, 2027</span>. Roblox missed some catches after December 25, so the real catch counts are higher.</p>
+</div></section>
+
+<section class="band end"><div class="in">
+  <h2>Add one more visit</h2>
+  <p>The game is free, on phones, tablets, computers and consoles.</p>
+  <a class="btn" href="https://www.roblox.com/games/110198467878210/Capture-the-Welters">Play on Roblox</a>
+  <a class="btn plain" href="https://www.roblox.com/communities/65969237/Capture-the-Welters">Join the group</a>
+</div></section>
+</main>
+
+<footer class="foot" style="--c:var(--ink)"><div class="in">
+  <img src="img/logo.webp" width="1000" height="360" loading="lazy" alt="">
+  <div>
+    <nav aria-label="Footer"><a href="play.html">Play here</a><a href="index.html#play">How to play</a><a href="index.html#welters">Welters</a><a href="index.html#events">Events</a><a href="stats.html">Stats</a><a href="updates.html">Updates</a><a href="https://www.roblox.com/communities/65969237/Capture-the-Welters">Roblox group</a></nav>
+    <p>Capture the Welters is made by elgamesinc. It is free to play, with optional items sold for Robux. This site has no accounts and asks for no information about you.</p>
+    <p>Roblox is a trademark of Roblox Corporation. This site is not made, sponsored or endorsed by Roblox Corporation.</p>
+  </div>
+</div></footer>
+<script src="zones.js"></script>
+<script src="site.js"></script>
+<script type="module" src="js/stats.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
