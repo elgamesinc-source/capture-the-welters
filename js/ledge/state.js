@@ -10,7 +10,7 @@ const fresh = () => ({
   pen: [], inv: [], found: {}, claimed: {}, tut: 1, trained: 0, rookie: D.machine.rookie.seconds, second: false, bonused: false, freeMiss: true,
   eggs: [], eggNext: null, gift: 0, pets: {}, out: [], crowns: {}, kingNext: null, bonusNext: null, bonus: null, mega: 1, last: now(),
   pick: null, seen: 1, streak: 0, pinata: 0, party: 1, rush: 0, chest: { day: 0, streak: 0 }, season: { xp: 0, got: [], hour: {}, day: {} }, titles: [], title: "",
-  most: { pay: 0, name: "", odds: 0, oddsName: "" }, earned: 0, set: { mute: false, calm: false, low: false }, used: {}, tips: {},
+  most: { pay: 0, name: "", odds: 0, oddsName: "" }, far: { studs: 0, said: 0 }, days: { step: 0, day: 0 }, mash: null, film: false, last1: "", zone: 0, earned: 0, set: { mute: false, calm: false, low: false }, used: {}, tips: {},
 });
 const load = () => { try { const got = JSON.parse(localStorage.getItem(NAME) || "null"); if (got && got.v === 1 && Array.isArray(got.pen)) return { ...fresh(), ...got, set: { ...fresh().set, ...got.set } }; } catch { /* a private window, or a broken save: start fresh */ } return fresh(); };
 export const S = load();
@@ -30,22 +30,32 @@ export const live = { event: null, weather: [] };
 export const running = (kind) => (live.event?.kind === kind && sec() < live.event.to) || live.weather.some((w) => w.kind === kind && sec() < w.to);
 export const learning = () => S.tut < D.tutorial.done;
 export const step = () => D.tutorial.steps[S.tut - 1] || null;
-export const best = () => Math.max(1, ...S.pen.concat(S.inv).filter((w) => !R.isDragon(w.s)).map((w) => pay(w, 1)));
-const as = (w) => ({ species: w.s, zone: w.z, look: w.l, size: w.k, mut: w.m, grow: w.g, fuse: w.f, plus: w.p });
-export const pay = (w, top) => R.payOf(as(w), R.isDragon(w.s) ? top ?? best() : 0);
+export const best = () => Math.max(1, ...S.pen.concat(S.inv).filter((w) => !R.isSpecial(w.s)).map((w) => pay(w, 1)));
+const as = (w) => ({ species: w.s, zone: w.z, look: w.l, size: w.k, mut: w.m, grow: w.g, fuse: w.f, plus: w.p, mash: w.h, days: w.d });
+export const facts = as;
+export const nameOf = (w) => (w.h ? R.mashName(w.h) : w.s.toUpperCase());
+/** What it is drawn as: its species, or "body+head". */
+export const drawn = (w) => w.h || w.s;
+export const pay = (w, top) => R.payOf(as(w), R.isSpecial(w.s) ? top ?? best() : 0);
 export const scaleOf = (w) => R.penScale(as(w));
 export const shown = (w) => R.shownSize(as(w));
 export const petBoost = () => R.petBoost(S.pets, S.out);
 export const crownBoost = () => 1 + (R.kingCrowns(S.crowns) * D.king.percent) / 100;
-export const perSecond = (all) => { const top = best(), sum = S.pen.reduce((t, w) => t + pay(w, top), 0) * petBoost() * crownBoost(); return all === "plain" ? sum : sum * (rushLeft() > 0 ? 2 : 1) * (running("christmas") ? 2 : 1); };
-export const rushLeft = () => Math.max(0, S.rush - sec());
+export const perSecond = (all) => { const top = best(), sum = S.pen.reduce((t, w) => t + pay(w, top), 0) * petBoost() * crownBoost(); return all === "plain" ? sum : sum * (rushLeft() > 0 ? 2 : 1) * (doubled() > 0 ? 2 : 1) * (running("christmas") ? 2 : 1); };
+// 2X DOLLARS: ten minutes every hour on the hour, or a SEASON tier's own five.
+const RUSH = { every: 3600, seconds: 600 };
+export const rushLeft = () => Math.max(0, S.rush - sec(), RUSH.seconds - (sec() % RUSH.every));
+export const nextRush = () => RUSH.every - (sec() % RUSH.every);
+/** A new hunter's ten minutes of 2X, from their first catch. */
+export const doubled = () => (S.catches > 0 ? S.rookie : 0);
 export const room = () => R.penRoom(S.room);
 export const full = () => S.pen.length >= room();
 export const slots = () => S.inv.slice(-5).reverse();
 export const trainRate = () => D.dummies[S.dummy - 1].perSecond * (S.rookie > 0 ? D.machine.rookie.mult : 1) * (running("train") ? 5 : 1);
 export const welter = (id) => S.pen.find((w) => w.id === id) || S.inv.find((w) => w.id === id);
-export const rarity = (w) => (R.isDragon(w.s) ? "DRAGON" : D.zones[w.z - 1].rarities[R.pickOf(w.z, w.s) - 1]);
-const spare = (w) => !R.isDragon(w.s);
+export const rarity = (w) => (R.isDragon(w.s) ? "DRAGON" : R.isDay(w.s) ? D.day.rarity : D.zones[w.z - 1].rarities[R.pickOf(w.z, w.s) - 1]);
+const spare = (w) => !R.isSpecial(w.s);
+export const mashing = (w) => !!S.mash && (S.mash.body === w.id || S.mash.head === w.id);
 
 // ------------------------------------------------------------------- money
 export const earn = (amount, why) => { const a = Math.max(0, Math.floor(amount)); S.cash += a; S.earned += a; tell("money", { amount: a, why }); save(); return a; };
@@ -73,7 +83,7 @@ export const claimTier = (n) => {
 const grownOn = (w) => { delete w.g; w.k = w.to || 1; delete w.to; delete w.b; delete w.pc; delete w.j; };
 export const mark = (w, tellIt) => {
   // The INDEX: this Welter in this coat, and with each mutation.
-  if (R.isDragon(w.s)) return false;
+  if (R.isSpecial(w.s)) return false;
   const look = R.lookOf(w.l).index, key = `${w.s}:${look}`, fresh1 = !S.found[key];
   S.found[key] = 1;
   for (const m of R.mutList(w.m)) S.found[`${w.s}:mut:${m.id}`] = 1;
@@ -92,7 +102,7 @@ export const place = (id) => {
   return null;
 };
 export const pickUp = (id) => { const w = S.pen.find((x) => x.id === id); if (!w) return "GONE"; if (w.g) return D.words.stillGrowing; if (S.inv.length >= D.inventoryMax) return D.words.full; S.pen.splice(S.pen.indexOf(w), 1); S.inv.push(w); tell("moved", w); save(); return null; };
-export const worst = () => S.pen.filter((w) => !w.g && !w.fav && spare(w)).sort((a, b) => pay(a) - pay(b))[0] || null;
+export const worst = () => S.pen.filter((w) => !w.g && !w.fav && spare(w) && !mashing(w)).sort((a, b) => pay(a) - pay(b))[0] || null;
 // A Welter in hand worth more than the pen's worst, once the pen is full.
 export const swapFor = (w) => { const low = full() && w ? worst() : null; return low && pay({ ...w, g: 0, k: w.g ? 1 : w.k }) > pay(low) ? low : null; };
 export const swap = (id) => { const w = S.inv.find((x) => x.id === id), low = swapFor(w); if (!low) return D.words.penFull; S.pen.splice(S.pen.indexOf(low), 1); S.inv.unshift(low); return place(id); };
@@ -109,11 +119,11 @@ export const equipBest = () => {
   tell("moved"); walk(); save();
   return moved;
 };
-export const sell = (id) => { const at = S.inv.findIndex((x) => x.id === id); if (at < 0) return 0; const [w] = S.inv.splice(at, 1), got = Math.max(1, Math.floor(pay(w) * D.sellSeconds)); note("sell"); tell("moved"); return earn(got, "sell"); };
+export const sell = (id) => { const at = S.inv.findIndex((x) => x.id === id); if (at < 0 || mashing(S.inv[at]) || R.isDay(S.inv[at].s)) return 0; const [w] = S.inv.splice(at, 1), got = Math.max(1, Math.floor(pay(w) * D.sellSeconds)); note("sell"); tell("moved"); return earn(got, "sell"); };
 export const fave = (id) => { const w = welter(id), was = w?.fav; S.pen.concat(S.inv).forEach((x) => { delete x.fav; }); if (w && !was && spare(w)) w.fav = 1; save(); return !!w?.fav; };
 export const favorite = () => S.pen.concat(S.inv).find((w) => w.fav) || null;
 // What may go into the favourite: grown, no dragon, from its zone or before.
-export const fusers = (f) => (f ? S.inv.concat(S.pen).filter((w) => w !== f && spare(w) && !w.fav && w.z <= f.z && !(w.g && S.pen.includes(w))) : []);
+export const fusers = (f) => (f ? S.inv.concat(S.pen).filter((w) => w !== f && spare(w) && !w.fav && !mashing(w) && w.z <= f.z && !(w.g && S.pen.includes(w))) : []);
 export const dear = (w) => S.pen.includes(w) || R.lookOf(w.l).rank >= 5 || !!w.m || !!w.p;
 export const fusePlan = (f, list) => R.fusePlan({ ...as(f), fuse: f.f }, list.map(as));
 export const fuse = (ids) => { const f = favorite(), list = fusers(f).filter((w) => ids.includes(w.id)).slice(0, D.fuse.count); if (!f || !list.length) return null; const plan = fusePlan(f, list); f.f = plan.fuse; f.p = plan.plus; S.pen = S.pen.filter((w) => !list.includes(w)); S.inv = S.inv.filter((w) => !list.includes(w)); tell("moved"); save(); return plan; };
@@ -131,7 +141,7 @@ export const buy = (kind) => {
 // ------------------------------------------------------------------- catch
 // The pieces of a throw's LUCK, all in one place.
 export const luckNow = (boost = 1) => ({ each: running("lucky") || boost > 1 ? D.luckyBoost : 1, pets: petBoost(), mega: S.mega, pinata: S.party });
-export const roll = (one, { shoes, studs, lasso, grade, each, pets, mega, pinata, king }) => {
+export const roll = (one, { shoes, studs, lasso, grade, each, pets, mega, pinata, king, mash }) => {
   const streak = R.streakLuck(S.streak + 1);
   S.streak++;
   const luck = Math.floor(R.throwLuck(lasso, studs, R.shoeTimes(shoes), each) * pets * mega * pinata * grade.luck * streak), rookie = S.catches < 3;
@@ -145,19 +155,24 @@ export const roll = (one, { shoes, studs, lasso, grade, each, pets, mega, pinata
   if (prize) mut = R.mutAdd(mut, "king");
   const w = { id: S.nextId++, s: one.species, z: one.zone, l: r.look, k: 1, g: 1, ...(mut ? { m: mut } : {}) };
   if (running("growth")) { w.to = 1.7; w.pc = 0.2; }
+  if (mash) { const plus = R.mashCatch({ species: w.s, zone: w.z }, mash); w.h = plus.mash; w.f = plus.fuse; w.p = plus.plus; }
   const size = Math.max(got?.size || 0, prize?.size || 0);
   if (size > 1) w.to = Math.max(w.to || 0, size);
   const isNew = mark(w);
-  S.catches++; S.mega = 1; S.party = 1; S.inv.push(w); if (S.inv.length > D.inventoryMax) S.inv.splice(0, 1);
+  S.catches++; S.mega = 1; S.party = 1; S.inv.push(w); if (S.inv.length > D.inventoryMax) S.inv.splice(Math.max(S.inv.findIndex((x) => spare(x) && !mashing(x)), 0), 1);
   const out = { w, roll: r, luck, isNew, grade, streak: S.streak, studs, lasso, shoes, bonus: got, more: [] };
   if (got) { S.bonus = null; S.bonusNext = R.bonusNext(S.catches); }
   if (king) out.crown = crown(one.zone, king);
   else if (S.kingNext === null && S.catches >= D.king.first) S.kingNext = S.catches;
-  const worth = R.payOf({ ...as(w), grow: 0, size: 1 }), name = `${R.lookOf(w.l).name === "PLAIN" ? "" : R.lookOf(w.l).name + " "}${w.s.toUpperCase()}`;
+  const worth = R.payOf({ ...as(w), grow: 0, size: 1 }), name = `${R.lookOf(w.l).name === "PLAIN" ? "" : R.lookOf(w.l).name + " "}${nameOf(w)}`, told = S.catches > 3;
+  // Their rarest catch and their longest throw (the first three only set them).
+  out.best = { odds: told && S.most.odds > 0 && r.oneIn > S.most.odds, studs: told && S.far.said > 0 && studs >= S.far.said * 1.1 };
+  if (studs >= S.far.said * 1.1) S.far.said = studs;
+  S.far.studs = Math.max(S.far.studs, studs);
   if (worth > S.most.pay) Object.assign(S.most, { pay: worth, name }); if (r.oneIn > S.most.odds) Object.assign(S.most, { odds: r.oneIn, oddsName: name });
   const rare = D.zones[one.zone - 1].rarities[R.pickOf(one.zone, one.species) - 1], order = ["COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC", "SECRET"], at = Math.max(order.indexOf(rare), 0);
   note("catch"); gainXp(R.S.catchXp); if (at >= 1) note("uncommon"); if (at >= 2) note("rare"); if (R.lookOf(w.l).grade >= 2) note("coat");
-  egg(); swingOne(); tell("caught", out); goal("catch");
+  egg(); swingOne(); tell("caught", out); if (!learning()) dayStep(); goal("catch");
   if (S.tut === 1) { S.tut = 2; }
   save();
   return out;
@@ -203,10 +218,64 @@ export const choose = (index) => {
   S.pick = null; S.inv.push(w); mark(w); tell("moved"); save();
   return w;
 };
-const pinataNeed = 7;
+export const pinataNeed = 7;
 export const pinataLeft = () => Math.max(0, pinataNeed - S.pinata);
 const swingOne = () => { if (learning()) return; S.pinata++; if (S.pinata >= pinataNeed) { S.pinata = 0; tell("pinata"); } };
 export const pinataPay = () => { S.party = D.pinata.luck; return earn(R.pinataDollars(perSecond("plain")), "pinata"); };
+
+// ---------------------------------------------------- the one that gets away
+export const mudPay = () => earn(Math.max(20, Math.floor(perSecond("plain") * 5)), "mud");
+
+// ---------------------------------------------------------------- mash lab
+const loose = (w) => S.inv.includes(w);
+export const mashOpen = () => !!S.mash || (S.catches >= D.mash.lab && mashable().length >= 2);
+const mayMash = (w) => spare(w) && !w.h && !mashing(w);
+export const mashPlan = (body, head, out) => R.mashPlan(as(body), as(head), loose(body), loose(head), out);
+/** Every Welter that can go with `first` (or with any), best payer first. */
+export const mashable = (first) => {
+  const all = S.pen.concat(S.inv).filter(mayMash), fits = (a, b) => a !== b && !mashPlan(a, b).why;
+  return all.filter((w) => (first ? fits(first, w) : all.some((x) => fits(w, x)))).sort((a, b) => pay(b) - pay(a) || a.id - b.id);
+};
+export const mashLeft = () => (S.mash ? R.clamp((S.mash.at - now()) / 1000, 0, S.mash.seconds) : 0);
+export const mashBegin = (body, head) => { if (S.mash) return D.mash.words.one; const plan = mashPlan(body, head); if (plan.why) return plan.why; S.mash = { body: body.id, head: head.id, id: plan.id, at: now() + plan.seconds * 1000, seconds: plan.seconds, told: 0 }; tell("mash", "begin"); write(); return null; };
+export const mashCancel = () => { S.mash = null; tell("mash", "cancel"); write(); };
+export const mashOut = () => {
+  if (!S.mash || mashLeft() > 0) return null;
+  const body = welter(S.mash.body), head = welter(S.mash.head), id = S.mash.id;
+  S.mash = null;
+  if (!body || !head) { tell("mash", "cancel"); write(); return null; }
+  const a = as(body), b = as(head), plan = R.mashPlan(a, b, loose(body), loose(head), true);
+  if (plan.why) return null;
+  const keep = plan.keep === a ? body : head, food = keep === body ? head : body;
+  keep.h = id; keep.f = plan.fuse; keep.p = plan.plus;
+  if (food.fav) keep.fav = 1;
+  S.pen = S.pen.filter((w) => w !== food); S.inv = S.inv.filter((w) => w !== food);
+  tell("moved"); tell("mash", "out"); write();
+  return { w: keep, name: plan.name };
+};
+
+// ------------------------------------------- the one that grows every day
+/** What today brings: the baby, a step, or nothing. */
+export const dayStep = (quiet) => {
+  const d = S.days, rule = D.day, has = S.pen.concat(S.inv).find((w) => R.isDay(w.s));
+  if (d.step === 0) {
+    if (S.catches < rule.from || learning()) return null;
+    const w = { id: S.nextId++, s: rule.species, z: 1, l: "plain", k: 1, d: 1 };
+    (full() ? S.inv : S.pen).push(w); d.step = 1; d.day = today();
+    tell("moved"); if (!quiet) tell("day", { w, step: 1 }); save();
+    return w;
+  }
+  if (today() <= d.day || d.step >= rule.days || !has) return null;
+  d.step++; d.day = today(); has.d = d.step;
+  tell("moved"); if (!quiet) tell("day", { w: has, step: d.step }); save();
+  return has;
+};
+/** "TOMORROW $4K • IN 9H 12M": tomorrow's chest. */
+export const tomorrow = () => {
+  const d = D.daily, next = chestReady() ? S.chest.streak + 1 : S.chest.streak, index = next % d.days, week = Math.floor(next / d.days);
+  const prize = index === 6 ? "FREE WELTER" : R.dollars(Math.max(d.dollars[index] * d.growth ** Math.min(week, d.growthWeeks - 1), perSecond("plain") * 60 * d.penMinutes[index], S.cash * d.cashShare[index]));
+  return `TOMORROW ${prize} • IN ${R.clock(chestWait())}`;
+};
 
 // --------------------------------------------------------------- free chest
 const today = () => Math.floor((now() - new Date().getTimezoneOffset() * 60000) / 864e5);
@@ -263,8 +332,9 @@ export const coach = () => {
 export const tick = (dt, training) => {
   const rate = perSecond();
   if (rate > 0) { const a = rate * dt; S.cash += a; S.earned += a; }
+  if (S.catches > 0) S.rookie = Math.max(0, S.rookie - dt);
   if (training) {
-    const p = trainRate() * training * dt; S.power += p; S.rookie = Math.max(0, S.rookie - dt); S.trained += dt; S.spun = (S.spun || 0) + dt;
+    const p = trainRate() * training * dt; S.power += p; S.trained += dt; S.spun = (S.spun || 0) + dt;
     while (S.spun >= 1) { S.spun--; note("train"); goal("train"); }
     if (S.tut < D.tutorial.done) walk();
     openedZone();
@@ -279,6 +349,8 @@ export const second = () => {
   if (step() === "grow") { if (!toldAt) toldAt = at; if (at - toldAt > 5500) { told = true; walk(); } }
   else if (learning()) walk();
   if (S.gift && at > S.gift) { S.gift = 0; addEgg("spotted", D.egg.gift.seconds); }
+  if (!learning()) dayStep();
+  if (S.mash && !S.mash.told && mashLeft() <= 0) { S.mash.told = 1; tell("mash", "ready"); save(); }
   for (const e of S.eggs) if (!e.rung && e.at <= at) { e.rung = 1; tell("eggReady", e); }
 };
 // Coming back: pay for the time away (12 hours at most), growth, MEGA THROW.
@@ -287,7 +359,11 @@ export const back = () => {
   if (S.catches === 0) return null;
   const rate = S.pen.reduce((t, w) => t + pay(w), 0) * petBoost() * crownBoost(), pays = Math.floor(rate * Math.min(away, D.awaySeconds)), mega = learning() ? 1 : R.megaTimes(away);
   if (mega > 1) S.mega = Math.max(S.mega, mega);
-  for (const w of S.pen) if (w.g && w.b) { const [rung, done] = R.growRung((now() - w.b) / 1000, w.to, w.pc || 1); w.g = rung; if (done) grownOn(w); }
+  // (What grew up while they were away jumps up one by one: main.js.)
+  const grew = [];
+  for (const w of S.pen) if (w.g && w.b) { const [rung, done] = R.growRung((now() - w.b) / 1000, w.to, w.pc || 1); w.g = rung; if (done) { grownOn(w); grew.push(w); } }
+  const day = learning() ? null : dayStep(true);
+  if (day && S.pen.includes(day) && S.days.step > 1) grew.push(day);
   S.last = now();
-  return away > 60 && pays > 0 ? { away, pays: earn(pays, "away"), mega: S.mega } : { away, pays: 0, mega: S.mega };
+  return { away, pays: away > 60 && pays > 0 ? earn(pays, "away") : 0, mega: S.mega, grew: away > 60 ? grew : [], day };
 };

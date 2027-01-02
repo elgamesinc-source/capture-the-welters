@@ -44,6 +44,9 @@ export const onDeck = (t, l, spare = 0) => t <= 1 + spare && t >= -P.deck - 1 - 
 
 // ------------------------------------------------------------------- power
 export const need = (i, pick = 1) => D.zones[clamp(i, 1, ZONES) - 1].need[clamp(pick, 1, 99) - 1] ?? D.zones[i - 1].need.at(-1);
+const homes = new Map(D.zones.flatMap((z, n) => z.species.map((s) => [s, n + 1])));
+/** The zone a species lives in, 1 to 22, or null. */
+export const zoneOf = (species) => homes.get(species) || null;
 export const pickOf = (i, species) => D.zones[i - 1].species.indexOf(species) + 1;
 export const topZone = (power) => { let best = 1; for (let i = 2; i <= ZONES && power >= need(i); i++) best = i; return best; };
 export const holds = (power, i, species) => power >= need(i, pickOf(i, species) || 1);
@@ -146,14 +149,20 @@ export const mutScale = (mut) => Math.max(1, ...mutList(mut).map((m) => m.scale)
 // ------------------------------------------------------------------- money
 export const sizePay = (size) => { let pay = D.rungs[3].pay; for (const r of D.rungs) if (size >= r.scale - 1e-3) pay = r.pay; return Math.max(pay, D.rungs[3].pay); };
 export const isDragon = (species) => !!D.dragon.kinds[species];
+export const isDay = (species) => species === D.day.species;
+/** One that no zone holds: never mashed, fused, or counted as a hunter's best. */
+export const isSpecial = (species) => isDragon(species) || isDay(species);
+export const dayStep = (w) => clamp(Math.floor(w.days || 1), 1, D.day.days);
 // A Welter: { id, species, zone, look, size, mut, grow (its rung while it grows), fuse, plus }.
 export const payOf = (w, best = 0) => {
   if (isDragon(w.species)) return D.dragon.kinds[w.species].pay * Math.max(best, 1);
+  if (isDay(w.species)) return (D.day.percent[dayStep(w) - 1] / 100) * Math.max(best, 1) * mutPay(w.mut);
   const base = D.zones[w.zone - 1].pay[Math.max(pickOf(w.zone, w.species), 1) - 1];
   const size = w.grow ? D.rungs[w.grow - 1].pay : sizePay(w.size);
   return base * lookOf(w.look).mult * size * mutPay(w.mut) * (w.fuse || 1);
 };
-export const shownSize = (w) => (isDragon(w.species) ? D.dragon.scale : (w.grow ? D.rungs[w.grow - 1].scale : w.size) * mutScale(w.mut));
+const dayScale = (w) => Math.min(D.day.scale[dayStep(w) - 1] * Math.sqrt(mutScale(w.mut)), D.day.most);
+export const shownSize = (w) => (isDragon(w.species) ? D.dragon.scale : isDay(w.species) ? dayScale(w) : (w.grow ? D.rungs[w.grow - 1].scale : w.size) * mutScale(w.mut));
 // How big it stands in a pen.
 const bodyScale = (i, size) => { const base = D.body[i - 1] * clamp(size, 0.5, 2); return size >= D.giants.from ? Math.max(base, Math.min(size, D.giants.special)) : base; };
 const scaleOf = (i, size, mut) => {
@@ -161,7 +170,7 @@ const scaleOf = (i, size, mut) => {
   if (mutHas(mut, "colossal")) { const grown = size / MUT.get("colossal").scale; return Math.min(Math.max(scale, scaleOf(i, grown * MUT.get("huge").scale) * (D.colossal.over + D.colossal.grown * grown)), D.colossal.most); }
   return Math.min(scale, D.giants.pen);
 };
-export const penScale = (w) => (isDragon(w.species) ? shownSize(w) : scaleOf(w.zone, shownSize(w), w.mut));
+export const penScale = (w) => (isSpecial(w.species) ? shownSize(w) : scaleOf(w.zone, shownSize(w), w.mut));
 export const penRoom = (level) => D.pen.start + D.pen.step * clamp(level, 0, D.pen.cost.length);
 export const costOf = (kind, level) => (kind === "lasso" ? D.lassos[level]?.cost : kind === "dummy" ? D.dummies[level]?.cost : D.pen.cost[level]) ?? null;
 export const sizeWord = (size) => (size >= 7.9 ? "MEGA" : size >= 3.9 ? "GIANT" : size >= 1.65 ? "HUGE" : size >= 1.25 ? "BIG" : size < 0.95 ? "SMALL" : null);
@@ -245,4 +254,58 @@ export const S = {
   kind: (tier) => (S.titles[tier] ? "title" : S.rush.includes(tier) ? "rush" : "dollars"),
   free: (tier, perSecond, balance) => round2(Math.max(500 * tier, perSecond * 60 * (4 + tier / 2), balance * (0.15 + 0.035 * tier))),
   list: (board, turn) => { const all = S.quests[board], others = all.length - 1; return [all[0], all[1 + ((turn * 2) % others)], all[1 + ((turn * 2 + 1) % others)]]; },
+};
+
+// ---------------------------------------------------------- the black shape
+const Y = D.mystery;
+export const mysteryDue = (catches, last) => catches >= Y.from && !last && Math.random() < Y.chance;
+const shared = (a, b) => (b ? shared(b, a % b) : a);
+export const letters = (name, share) => {
+  const places = [...name].map((c, n) => (/[a-z]/i.test(c) ? n : -1)).filter((n) => n >= 0), count = places.length, open = new Set();
+  let step = 3;
+  while (count > 1 && shared(count, step) !== 1) step++;
+  for (let n = 0; n < Math.floor(clamp(share, 0, 1) * count + 1e-6); n++) open.add(places[(1 + n * step) % count]);
+  return [...name].map((c, n) => (/[a-z]/i.test(c) && !open.has(n) ? "?" : c)).join("");
+};
+export const mysteryAt = (species, at, yanks) => letters(species.toUpperCase(), Y.most * clamp(at / Math.max(yanks - 1, 1), 0, 1));
+
+// --------------------------------------------------------------- mash-ups
+const M = D.mash;
+const cut = (name) => { const at = M.cuts[name] || Math.ceil(name.length / 2); return [name.slice(0, at), name.slice(at)]; };
+export const mashParts = (id) => (id ? id.split("+") : null);
+export const mashName = (id) => {
+  const [body, head] = id.split("+"), front = cut(head)[0];
+  let back = cut(body)[1];
+  if (front.at(-1) === back[0] && back.length > 3) back = back.slice(1);
+  let name = front + back;
+  if (name === head) name = front + body; else if (name === body) name = cut(head)[1] + cut(body)[1];
+  return name.toUpperCase();
+};
+export const nameOf = (w) => (w.mash ? mashName(w.mash) : w.species.toUpperCase());
+export const mashDue = (catches, last) => catches >= M.from && !last && Math.random() < M.chance;
+/** What is added to a catch that has `other` mashed into it. */
+export const mashCatch = (w, other) => {
+  const own = payOf({ species: w.species, zone: w.zone, look: "plain", size: 1 }), more = payOf({ species: other, zone: w.zone, look: "plain", size: 1 });
+  return { mash: `${w.species}+${other}`, fuse: 1 + (D.fuse.share * more) / Math.max(own, 1e-9), plus: 1 };
+};
+const mashHalf = (w) => M.minutes[clamp(w.zone, 1, M.minutes.length) - 1] * 30 * (1 + M.coatMore * (lookOf(w.look).rank - 1) + (w.mut ? M.mutMore : 0));
+export const mashSeconds = (a, b) => { const whole = mashHalf(a) + mashHalf(b), step = whole >= 3600 ? 300 : 60; return clamp(Math.floor(whole / step + 0.5) * step, 60, M.longest); };
+export const timeWords = (seconds) => { let m = Math.max(Math.ceil(seconds / 60 - 1e-6), 1); const h = Math.floor(m / 60); m -= h * 60; return h === 0 ? `${m} MIN` : m === 0 ? (h === 1 ? "1 HOUR" : `${h} HOURS`) : `${h}H ${m}M`; };
+export const clockWords = (seconds) => { const left = Math.max(Math.ceil(seconds - 1e-6), 0), h = Math.floor(left / 3600), rest = left % 3600, two = (v) => String(v).padStart(2, "0"); return h > 0 ? `${h}:${two(Math.floor(rest / 60))}:${two(rest % 60)}` : `${Math.floor(rest / 60)}:${two(rest % 60)}`; };
+/** The one that keeps its place and the one that goes in, or null and why. `loose`: it is still in hand, where a baby may go in. */
+export const mashPair = (a, b, looseA, looseB, out) => {
+  if (!a || !b || a.mash || b.mash) return [null, M.words.already];
+  if (isSpecial(a.species) || isSpecial(b.species) || a.species === b.species) return [null, M.words.cant];
+  let keep = a, food = b, loose = looseB;
+  const own = fuseAdds(a), others = fuseAdds(b);
+  if (others > own || (others === own && a.grow)) [keep, food, loose] = [b, a, looseA];
+  if (out && keep.grow && !food.grow) [keep, food] = [food, keep];
+  if (keep.grow || (!out && !loose && food.grow)) return [null, M.words.grow];
+  return [keep, food];
+};
+export const mashPlan = (body, head, looseBody, looseHead, out) => {
+  const [keep, food] = mashPair(body, head, looseBody, looseHead, out);
+  if (!keep) return { why: food };
+  const id = `${body.species}+${head.species}`;
+  return { ...fusePlan(keep, [food]), id, name: mashName(id), keep, food, seconds: mashSeconds(body, head) };
 };

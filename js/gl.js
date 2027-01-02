@@ -140,8 +140,9 @@ export class Boxes {
 
 export class Stage {
   constructor(canvas, { alpha = true, most = 2 } = {}) {
+    let why = ""; canvas.addEventListener("webglcontextcreationerror", (e) => { why = e.statusMessage || ""; });
     const gl = canvas.getContext("webgl2", { alpha, antialias: true, stencil: true, premultipliedAlpha: true, powerPreference: "high-performance" });
-    if (!gl) throw new Error("no 3D here");
+    if (!gl) throw Object.assign(new Error("no 3D here"), { rest: /loss|blocked/i.test(why) }); // (`rest`: it can, but not just now.)
     Object.assign(this, { canvas, gl, most, meshes: new Map(), coats: new Map(), lost: false });
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.lost = true; });
     canvas.addEventListener("webglcontextrestored", () => { this.meshes.clear(); this.coats.clear(); this.setUp(); this.lost = false; });
@@ -194,7 +195,7 @@ export class Stage {
   }
   begin(eye, at, fov, near = 0.5, far = 900, clear = null) {
     const gl = this.gl;
-    this.eye = eye;
+    this.eye = eye; this.frames = (this.frames || 0) + 1;
     this.look = mat.look(eye, at);
     this.view = mat.mul(mat.lens(fov, this.aspect, near, far), this.look);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -216,7 +217,7 @@ export class Stage {
   }
   meshFor(a) {
     let m = this.meshes.get(a);
-    if (m) return m;
+    if (m) { m.at = this.frames; return m; }
     const gl = this.gl, { data, index } = meshOf(a);
     m = { vao: gl.createVertexArray(), count: index.length, buffers: [gl.createBuffer(), gl.createBuffer()] };
     gl.bindVertexArray(m.vao);
@@ -225,7 +226,9 @@ export class Stage {
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.UNSIGNED_BYTE, false, 8, 4);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.buffers[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    this.meshes.set(a, m);
+    this.meshes.set(a, m); m.at = this.frames;
+    // (And the bodies nobody has drawn for a while.)
+    if (this.meshes.size > 90) { let old = null, at = this.frames - 240; for (const [k, v] of this.meshes) if (v.at < at) { at = v.at; old = k; } if (old) { const o = this.meshes.get(old); gl.deleteVertexArray(o.vao); o.buffers.forEach((b) => gl.deleteBuffer(b)); this.meshes.delete(old); } }
     return m;
   }
   // An animal that will not be drawn again.

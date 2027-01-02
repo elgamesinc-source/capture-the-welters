@@ -2,6 +2,8 @@
 // Welter in the pen, in the lane and on a rope.
 import { Stage, Boxes, mat } from "../gl.js";
 import { loadPack, meshOf } from "../models.js";
+import { mash } from "../mash.js";
+import { DAY, skyOf } from "../skies.js";
 import { Actor, auras, Bits } from "../world.js";
 import { Ground, Loose, Props, quat } from "./ground.js";
 import * as R from "./rules.js";
@@ -23,21 +25,19 @@ export const lane = (t, l, y = 0) => [t, y - DROP, l];
 export const penAt = (a, d, y = 0) => { const [t, l] = R.ranchAt(PEN, a, d); return [t, y, l]; };
 
 // ------------------------------------------------------------ the day's look
-const DAY = { top: [0.16, 0.56, 1], low: [0.66, 0.89, 1], light: [1.08, 1.07, 1.03], stars: 0 };
-const ZONE_SKY = [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, [[0.13, 0.07, 0.3], [0.56, 0.3, 0.62]], [[0.2, 0.06, 0.08], [0.95, 0.42, 0.2]], null, [[0.05, 0.04, 0.2], [0.35, 0.16, 0.6]], null, [[0.02, 0.02, 0.1], [0.14, 0.1, 0.34]], null];
 
 export class Scene {
   constructor(canvas) {
     this.stage = new Stage(canvas, { alpha: false, most: 2 });
     this.ground = new Ground(this.stage);
-    this.loose = new Loose(this.ground, 900);
+    this.loose = new Loose(this.ground, 1400); this.glass = new Loose(this.ground, 80); this.more = [];
     this.solid = new Boxes(2600); this.glow = new Boxes(1600);
     this.bits = new Bits();
     this.now = 0; this.dt = 0.016;
-    this.hunter = { at: [-90, 0, 0], v: [0, 0, 0], yaw: Math.PI / 2, run: 0, phase: 0, pose: "stand", since: 0, land: 1, lean: 0, hat: [122, 74, 38] };
+    this.hunter = { at: [-90, 0, 0], v: [0, 0, 0], yaw: Math.PI / 2, run: 0, phase: 0, pose: "stand", since: 0, land: 1, lean: 0};
     this.cam = { yaw: Math.PI / 2, pitch: 0.3, far: 17, eye: [-110, 12, 0], at: [-90, 4, 0], fov: 70, own: false, shake: 0 };
     this.beasts = new Map(); this.making = []; this.herd = []; this.show = []; this.pens = new Map(); this.pets = [];
-    this.sky = { ...DAY }; this.want = DAY; this.slow = 0; this.low = false; this.frames = 0; this.spent = 0;
+    this.sky = { ...DAY }; this.want = DAY; this.cloud = 1; this.slow = 0; this.low = false; this.frames = 0; this.spent = 0;
     this.view = null;
   }
   async load(progress) {
@@ -79,10 +79,10 @@ export class Scene {
     for (const w of G.S.pen) {
       have.add(w.id);
       let p = this.pens.get(w.id);
-      if (!p || p.look !== w.l || p.mut !== (w.m || "")) {
+      if (!p || p.look !== w.l || p.mut !== (w.m || "") || p.kind !== G.drawn(w)) {
         const spot = p ? p.at : penAt((Math.random() - 0.5) * 30, 10 + Math.random() * 24);
         p?.beast.drop();
-        p = { w, look: w.l, mut: w.m || "", at: spot, yaw: p?.yaw ?? Math.random() * TAU, goal: null, rest: Math.random() * 3, k: p?.k ?? G.scaleOf(w) * 0.6, beast: this.beast(w.s, w.z, w.l, w.m || "") };
+        p = { w, look: w.l, mut: w.m || "", kind: G.drawn(w), at: spot, yaw: p?.yaw ?? Math.random() * TAU, goal: null, rest: Math.random() * 3, k: p?.k ?? G.scaleOf(w) * 0.6, beast: this.beast(G.drawn(w), w.z, w.l, w.m || "") };
         this.pens.set(w.id, p);
       }
       p.w = w;
@@ -167,7 +167,7 @@ export class Scene {
   // His body, out of the same parts as the base. -> where his right hand is
   drawHunter(more = {}) {
     const h = this.hunter, now = this.now, k = more.size || 1, pose = more.pose || h.pose, run = clamp(h.run / 20, 0, 1), s = Math.sin(h.phase * 1.55), air = h.at[1] > 0.6 && !more.at ? 1 : 0, c = (hex) => hex;
-    const SHIRT = [224, 58, 48], DARK = [168, 34, 32], JEAN = [44, 84, 176], JEAN2 = [32, 62, 138], SKIN = [248, 196, 140], BOOT = [104, 62, 34], HAT = h.hat, HAT2 = HAT.map((v) => v * 0.72), GOLD = [255, 200, 48], VEST = [126, 78, 42];
+    const SKIN = [236, 200, 168], JACKET = [30, 31, 38], JACKET2 = [20, 21, 27], SHIRT = [28, 112, 226], JEAN = [34, 46, 42], JEAN2 = [26, 36, 33], SHOE = [246, 248, 252], SOLE = [196, 202, 212], HAIR = [112, 64, 26], HAIR2 = [190, 126, 44], HAIR3 = [150, 92, 34], INK = [26, 20, 26];
     let bob = Math.abs(Math.cos(h.phase * 1.55)) * 0.28 * run, lean = run * 0.14, twist = s * 0.12 * run, lr = [s * 0.95 * run, 0], ll = [-s * 0.95 * run, 0], ar = [-s * 0.9 * run, 0.1], al = [s * 0.9 * run, 0.1], head = [Math.sin(now * 1.3) * 0.03, Math.sin(now * 0.6) * 0.12 * (1 - run)], yaw = more.yaw ?? h.yaw, up = 0;
     const breathe = Math.sin(now * 2) * 0.04 * (1 - run);
     if (air) { lr = [0.5, 0.05]; ll = [-0.35, 0.05]; ar = [-0.6, 0.9]; al = [-0.6, 0.9]; }
@@ -178,23 +178,37 @@ export class Scene {
     if (pose === "hold") { ar = [-3, 0.12]; al = [-3, 0.12]; }
     if (pose === "cheer") { const g = Math.abs(Math.sin(now * 7)); ar = [-2.8 + g * 0.3, 0.35]; al = [-2.8 + g * 0.3, 0.35]; up = g * 0.9; }
     if (pose === "dance") { const g = now * 7.4, q = Math.sin(g); up = Math.abs(q) * 0.5; twist = q * 0.5; ar = [-1.9 + Math.sin(g * 0.5) * 1.1, 0.5]; al = [-1.9 - Math.sin(g * 0.5) * 1.1, 0.5]; lr = [q * 0.5, 0.12]; ll = [-q * 0.5, 0.12]; head[1] = -q * 0.4; }
-    const at = more.at || h.at, land = more.at ? 0 : Math.sin(h.land * Math.PI) * 0.35;
+    // (On their belly, sat down, on something's back, and thrown through the air.)
+    let flat = null; const kick = more.kick || 0;
+    if (pose === "drag") { flat = Math.PI / 2 - 0.06; ar = [-3.02, 0.06]; al = [-3.02, 0.06]; lr = [0.1 + kick * 0.4, 0.14]; ll = [0.1 - kick * 0.4, 0.14]; head = [-0.5, 0]; up = 0.62; }
+    if (pose === "sat") { up = -1.5; lr = [-1.5, 0.24]; ll = [-1.5, 0.24]; ar = [0.4, 0.34]; al = [0.4, 0.34]; head = [0, (more.shake || 0) * 0.7]; lean = -0.1; }
+    if (pose === "duck") { const g = more.g ?? 1; up = -0.7 * g; lr = [-0.8 * g, 0.12]; ll = [-0.6 * g, 0.12]; lean = 0.42 * g; ar = [-2.7 * g, 0.3]; al = [-2.7 * g, 0.3]; }
+    if (pose === "ride") { const g = more.g ?? 0; lr = [-1.15 - g * 0.3, 0.72]; ll = [-1.15 - g * 0.3, 0.72]; lean = 0.25 - g * 0.6; ar = [-1.15 - g * 0.3, -0.1]; al = [-2.6 - g * 0.6, 0.5]; up = -0.6; }
+    if (pose === "flail") { const g = Math.sin(now * 15); ar = [-2.2 + g, 0.7]; al = [-2.2 - g, 0.7]; lr = [-0.6 + g * 0.7, 0.3]; ll = [-0.6 - g * 0.7, 0.3]; }
+    if (more.pitch !== undefined) flat = more.pitch;
+    let at = more.at || h.at; const land = more.at ? 0 : Math.sin(h.land * Math.PI) * 0.35;
+    if (flat !== null) { lean = flat; twist = 0; bob = 0; if (more.mid) { const f = frame([0, 0, 0], flat, yaw, more.roll || 0, k); at = [0, 1, 2].map((j) => more.at[j] - f.y[j] * 2.6 * k); } }
     const root = frame([at[0], at[1] + (bob + up + breathe - land) * k, at[2]], lean, yaw + twist, more.roll || 0, k);
-    const hips = frame([at[0], at[1] + (bob + up - land) * k, at[2]], pose === "pull" ? lean * 0.3 : 0, yaw - twist * 0.5, more.roll || 0, k);
+    const hips = frame([at[0], at[1] + (bob + up - land) * k, at[2]], flat !== null ? flat : pose === "pull" ? lean * 0.3 : 0, yaw - twist * 0.5, more.roll || 0, k);
     const box = (f, x, y, z, sx, sy, sz, color, kind, glow) => this.piece(f, x, y, z, sx, sy, sz, color, kind, glow);
     for (const [side, [swing, out]] of [[-1, lr], [1, ll]]) {
       const leg = bone(hips, [side * 0.5, 2, 0], swing, 0, side * out);
-      box(leg, 0, -0.72, 0, 0.96, 1.5, 0.98, side < 0 ? JEAN : JEAN2); box(leg, 0, -1.72, 0.1, 1.04, 0.6, 1.24, BOOT); box(leg, 0, -1.38, 0, 1.08, 0.16, 1.1, [150, 96, 54]);
+      box(leg, 0, -0.78, 0, 0.98, 1.66, 1, side < 0 ? JEAN : JEAN2); box(leg, 0, -1.34, 0.01, 1.01, 0.1, 1.03, [60, 78, 70]); box(leg, 0, -1.76, 0.12, 1.02, 0.42, 1.28, SHOE); box(leg, 0, -1.95, 0.12, 1.06, 0.1, 1.34, SOLE);
     }
     const body = bone(root, [0, 2, 0], 0, 0, 0);
-    box(body, 0, 1, 0, 2.02, 2, 1.04, SHIRT); box(body, -0.72, 1.05, 0.04, 0.62, 1.84, 1.1, VEST); box(body, 0.72, 1.05, 0.04, 0.62, 1.84, 1.1, VEST); box(body, 0, 0.14, 0, 2.08, 0.34, 1.12, [70, 42, 24]); box(body, 0, 0.14, 0.56, 0.52, 0.42, 0.1, GOLD);
-    box(body, 0, 1.92, 0.1, 1.3, 0.34, 1.16, [255, 214, 60]); box(body, 0, 1.62, 0.58, 0.6, 0.4, 0.12, [255, 214, 60]);
-    const arm = (side, [swing, out]) => { const a = bone(body, [side * 1.46, 1.78, 0], swing, 0, side * out); box(a, 0, -0.5, 0, 0.9, 1.3, 0.94, SHIRT); box(a, 0, -1.2, 0, 0.96, 0.2, 1, DARK); box(a, 0, -1.55, 0, 0.84, 0.56, 0.86, SKIN); return a; };
+    box(body, 0, 1, 0, 2, 2, 1, SHIRT); box(body, 0, 1.02, -0.04, 2.08, 2.02, 1, JACKET); box(body, -0.74, 1, 0.1, 0.56, 2.02, 1.02, JACKET); box(body, 0.74, 1, 0.1, 0.56, 2.02, 1.02, JACKET); box(body, 0, 1.16, 0.51, 0.34, 0.34, 0.04, [14, 62, 150]); box(body, 0, 1.94, 0.08, 0.96, 0.16, 1, JACKET2); box(body, 0, 0.1, 0, 2.1, 0.22, 1.1, JACKET2);
+    if (more.muddy || h.mud > 0) { const MUD = [96, 62, 34], MUD2 = [120, 80, 46]; box(body, 0.3, 1.3, 0.5, 0.9, 0.7, 0.14, MUD); box(body, -0.5, 0.5, 0.5, 0.7, 0.5, 0.14, MUD2); box(body, 0.5, 0.9, -0.5, 1, 0.8, 0.14, MUD); box(body, -0.9, 1.5, -0.3, 0.4, 0.4, 0.6, MUD2); }
+    // The lasso at their side, in its own colors.
+    if (pose === "stand" || pose === "hold" || pose === "cheer" || pose === "dance") { const c2 = this.lassoColors(); for (let i = 0; i < 12; i++) { const g = (i / 12) * TAU; box(body, 1.2, -0.3 + Math.cos(g) * 0.78, Math.sin(g) * 0.62, 0.26, 0.28, 0.3, c2.bands[i % c2.bands.length], 0, c2.glow); } box(body, 1.12, 0.42, 0, 0.3, 0.3, 0.3, c2.bands[0]); }
+    const arm = (side, [swing, out]) => { const a = bone(body, [side * 1.5, 1.78, 0], swing, 0, side * out); box(a, 0, -0.42, 0, 0.98, 1.2, 1, side < 0 ? JACKET : JACKET2); box(a, 0, -1.3, 0, 0.9, 0.62, 0.92, SKIN); box(a, 0, -1.62, 0, 0.82, 0.3, 0.84, SKIN.map((v) => v * 0.94)); return a; };
     const right = arm(-1, ar), left = arm(1, al);
     const skull = bone(body, [0, 2.05, 0], head[0] - (pose === "aim" || pose === "hold" ? 0.15 : 0) - lean * 0.6, head[1], 0);
-    box(skull, 0, 0.62, 0, 1.24, 1.24, 1.2, SKIN); box(skull, -0.28, 0.66, 0.61, 0.18, 0.3, 0.05, [34, 24, 26]); box(skull, 0.28, 0.66, 0.61, 0.18, 0.3, 0.05, [34, 24, 26]); box(skull, 0, 0.34, 0.61, 0.5, 0.1, 0.05, [150, 62, 46]); box(skull, 0, 0.62, -0.4, 1.34, 0.9, 0.5, [92, 52, 28]);
-    box(skull, 0, 1.24, 0, 2.5, 0.18, 2.3, HAT); box(skull, -1.2, 1.36, 0, 0.16, 0.3, 2, HAT); box(skull, 1.2, 1.36, 0, 0.16, 0.3, 2, HAT); box(skull, 0, 1.7, 0, 1.36, 0.82, 1.3, HAT); box(skull, 0, 1.42, 0, 1.44, 0.22, 1.38, GOLD); box(skull, 0, 2.1, 0, 0.5, 0.14, 1.2, HAT2);
-    this.hand = go(right, [0, -1.85, 0]); this.handL = go(left, [0, -1.85, 0]); this.top = go(skull, [0, 2.3, 0]);
+    box(skull, 0, 0.6, 0, 1.2, 1.2, 1.2, SKIN); box(skull, 0, 0.6, 0, 1.3, 0.92, 1.1, SKIN); box(skull, -0.26, 0.7, 0.6, 0.15, 0.3, 0.04, INK); box(skull, 0.26, 0.7, 0.6, 0.15, 0.3, 0.04, INK); box(skull, 0, 0.3, 0.6, 0.46, 0.08, 0.04, INK); box(skull, -0.25, 0.35, 0.6, 0.1, 0.1, 0.04, INK); box(skull, 0.25, 0.35, 0.6, 0.1, 0.1, 0.04, INK);
+    // Their hair: a cap of it, locks all round and a fringe.
+    box(skull, 0, 1.22, -0.08, 1.46, 0.42, 1.42, HAIR); box(skull, 0, 0.84, -0.56, 1.44, 1.06, 0.42, HAIR);
+    for (let i = 0; i < 7; i++) { const x = -0.6 + i * 0.2; box(skull, x, 1.42 + (i % 2) * 0.07, -0.06, 0.2, 0.16, 1.3, i % 2 ? HAIR2 : HAIR3); box(skull, x, 1.08 - (i % 3) * 0.08, 0.66, 0.19, 0.34 + (i % 3) * 0.13, 0.16, i % 2 ? HAIR2 : HAIR3); box(skull, x, 0.72 - (i % 2) * 0.12, -0.8, 0.19, 1, 0.14, i % 2 ? HAIR2 : HAIR3); }
+    for (const x of [-0.74, 0.74]) for (let i = 0; i < 4; i++) box(skull, x, 0.92 - (i % 2) * 0.13, -0.5 + i * 0.3, 0.16, 0.74, 0.28, i % 2 ? HAIR2 : HAIR3);
+    this.hand = go(right, [0, -1.85, 0]); this.handL = go(left, [0, -1.85, 0]); this.top = go(skull, [0, 1.6, 0]);
     return this.hand;
   }
   piece(f, x, y, z, sx, sy, sz, color, kind, glow) { this.loose.push({ at: go(f, [x, y, z]), size: [sx * f.k, sy * f.k, sz * f.k], q: quat([f.x, f.y, f.z]), color, kind, glow }); }
@@ -242,7 +256,7 @@ export class Scene {
     this.spent = this.spent * 0.95 + dt * 0.05; this.frames++;
     if (this.frames % 90 === 0) { if (this.spent > 1 / 38 && s.most > 0.8) s.most = Math.max(0.8, s.most - 0.25); else if (this.spent < 1 / 57 && s.most < 2 && this.slow < 3) { s.most = Math.min(2, s.most + 0.25); } if (this.spent > 1 / 38) this.slow++; this.low = this.slow > 2 || G.S.set.low; }
     if (G.S.set.low) s.most = Math.min(s.most, 1);
-    const zone = c.eye[0] > 60 || c.at[0] > 60 ? R.bandAt(clamp(c.at[0], 10, R.laneLength - 30)) : 1, own = ZONE_SKY[(zone || 1) - 1], want = this.want !== DAY ? this.want : own && c.at[0] > 60 ? { top: own[0], low: own[1], light: [0.94, 0.92, 1.02], stars: own[0][0] < 0.16 ? 0.9 : 0 } : DAY, by = 1 - Math.exp(-dt * 2.5);
+    const zone = c.eye[0] > 60 || c.at[0] > 60 ? R.bandAt(clamp(c.at[0], 10, R.laneLength - 30)) : 1, want = this.want !== DAY ? this.want : c.at[0] > 60 ? skyOf((zone || 1) - 1) : DAY, by = 1 - Math.exp(-dt * 2.5);
     for (const k of ["top", "low", "light"]) this.sky[k] = mix3(this.sky[k], want[k] || DAY[k], by);
     this.sky.stars += ((want.stars || 0) - this.sky.stars) * by;
     const long = innerWidth < innerHeight ? 560 : 520;
@@ -253,17 +267,20 @@ export class Scene {
     c.shake *= Math.exp(-dt * 7);
     s.begin(eye, c.at, c.fov * (s.aspect < 1 ? 1 + (1 - s.aspect) * 0.22 : 1), 0.6, long + 260, [0, 0, 0, 1]);
     const fov = c.fov * (s.aspect < 1 ? 1 + (1 - s.aspect) * 0.22 : 1);
-    g.drawSky(this.sky.top, this.sky.low, fov, this.sky.stars, this.now);
+    this.cloud += ((want === DAY && !this.low ? 1 : 0.25) * (this.sky.stars > 0.3 ? 0 : 1) - this.cloud) * by;
+    g.drawSky(this.sky.top, this.sky.low, fov, this.sky.stars, this.now, this.cloud);
     const back = c.at[0] < c.eye[0] ? long : 60, from = Math.min(c.eye[0], c.at[0]) - back, to = c.at[0] < c.eye[0] ? c.eye[0] + 60 : c.eye[0] + long;
     const hide = !c.own && (c.eye[0] < -70 || (this.hunter.at[0] < -73 && c.eye[0] < -45)) ? 0.16 : 1;
     g.draw(from, to, { pens: hide });
-    for (const t of this.things || []) if (Math.abs(t.at[0] - c.eye[0]) < long) g.drawThing(t.key, t);
-    this.loose.draw(); this.loose.clear();
+    for (const t of (this.things || []).concat(this.more)) if (Math.abs(t.at[0] - c.eye[0]) < long) g.drawThing(t.key, t);
+    this.more.length = 0; this.loose.draw(); this.loose.clear();
     for (const b of this.drawn) b.draw(s);
     this.solid.count && s.drawBoxes(this.solid);
     g.drawSigns(320, hide < 1 && c.eye[0] < -58);
     g.draw(from, to, { clear: true, pens: hide });
+    this.glass.draw(true); this.glass.clear();
     for (const b of this.drawn) if (b.actor?.muts.length) auras(this.glow, b.actor, this.now);
+    if (this.fan) { g.fan(this.fan); this.fan = null; }
     this.flares = this.flares.filter((f) => { f.t += dt; if (f.t > f.long) return false; f.run(f.t / f.long); return true; });
     this.bits.step(dt, this.glow, this.cam.eye);
     s.drawBoxes(this.glow);
@@ -317,7 +334,13 @@ const packFor = (name) => { if (!packs.has(name)) { packs.set(name, null); loadP
 export const warm = (zone) => { if (zone >= 1 && zone <= 22) packFor(String(zone).padStart(2, "0")); };
 export class Beast {
   constructor(species, zone, look, mut) { Object.assign(this, { species, zone, look, mut, actor: null, gone: false, flash: 0, alpha: 1, rim: 0, rimColor: [1, 1, 1], pose: null }); }
-  pack() { return packFor(R.isDragon(this.species) ? "extra" : String(this.zone).padStart(2, "0")); }
+  // (A mash-up, "body+head", is made from the two: each in its own zone's pack.)
+  pack() {
+    const two = this.species.split("+");
+    if (two.length < 2) return packFor(R.isSpecial(this.species) ? "extra" : String(this.zone).padStart(2, "0"));
+    const all = two.map((s) => packFor(String(R.zoneOf(s) || this.zone).padStart(2, "0")));
+    return all.some((p) => !p) ? null : { get: () => { const [a, b] = all.map((p, i) => p.get(two[i].toUpperCase())); return a && b ? mash(a, b) || a : a; } };
+  }
   build(pack) { const a = pack.get(this.species.toUpperCase()); if (!a) { this.bad = true; return; } this.actor = new Body(a, { coat: this.look, muts: (this.mut || "").split("+").filter((m) => m && m !== "huge" && m !== "colossal") }); if (this.pose) this.set(...this.pose); this.actor.step(0.016); }
   coat(look, mut) { this.look = look; if (mut !== undefined) this.mut = mut; if (this.actor) { this.actor.coat = look; this.actor.muts = (this.mut || "").split("+").filter((m) => m && m !== "huge" && m !== "colossal"); } }
   set(at, yaw, k, input = { speed: 0 }, tilt = 0, roll = 0) { this.pose = [at, yaw, k, input, tilt, roll]; const a = this.actor; if (a) { a.at = at; a.yaw = yaw; a.k = k; a.input = input; a.tilt = tilt; a.roll = roll; } }

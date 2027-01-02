@@ -38,7 +38,7 @@ export class Events {
   }
   stop() { const e = G.live.event; if (!e) return; if (!this.over) UI.line(D.events[e.kind].words.over); G.live.event = null; this.bags = []; this.rocks = []; this.tug?.beast.drop(); this.tug = null; }
   // The chip over the dollars: what is on, or what comes next.
-  chip() { const w = this.weathers().at(-1), e = this.main || w; if (G.learning()) return null; if (e) return { name: D.events[e.kind].words.chip, time: R.clock(e.to - now()), tone: D.events[e.kind].colors ? `rgb(${D.events[e.kind].colors[0]})` : "#ffd23c" }; return { name: "LUCKY MINUTE", time: R.clock(this.next - now()), tone: "#ffd23c" }; }
+  chip() { const w = this.weathers().at(-1), e = this.main || w; if (G.learning()) return null; if (e) return { on: true, name: D.events[e.kind].words.chip, time: R.clock(e.to - now()), tone: D.events[e.kind].colors ? `rgb(${D.events[e.kind].colors[0]})` : "#ffd23c" }; return { name: "LUCKY MINUTE", time: R.clock(this.next - now()), tone: "#ffd23c" }; }
   goal() { const e = this.main; if (e?.kind === "tug" && this.tug) return { text: this.tug.won ? "IT'S DOWN!" : `PULLS ${this.tug.n}/${this.tug.need}`, share: clamp(this.tug.n / this.tug.need, 0, 1), done: !!this.tug.won }; if (!e || !e.need) return null; return { text: e.done ? D.teamWords.full : `${D.teamWords[D.events[e.kind].goal.count] || ""} ${Math.min(e.have, e.need)}/${e.need}`, share: clamp(e.have / e.need, 0, 1), done: e.done }; }
   // Where the event wants somebody to go.
   place() { const e = this.main, w = this.weathers().at(-1), where = e ? D.events[e.kind].words.where : w ? "pen" : null; if (!where || (e && e.kind === "lucky")) return null; if (where === "front" && this.s.hunter.at[0] > FRONT.t[0] && this.s.hunter.at[0] < FRONT.t[1] && Math.abs(this.s.hunter.at[2]) < FRONT.l[1]) return null; return { key: "event", text: D.events[(e || w).kind].words.chip, sub: D.events[(e || w).kind].words.what, at: { deck: [-6, 0, 0], front: [-42, 0, 0], pen: penAt(0, 0), dummy: penAt(D.ranch.dummy.a, D.ranch.dummy.d) }[where], t: e?.from ?? w.from }; }
@@ -116,12 +116,12 @@ export class Events {
     // Now and then it takes one in the pen.
     if (t >= w.next && !this.g.busy()) {
       w.next = t + D.strike.every;
-      const all = [...s.pens.values()].filter((p) => !R.isDragon(p.w.s) && !R.mutHas(p.w.m, d.weather));
+      const all = [...s.pens.values()].filter((p) => !R.isSpecial(p.w.s) && !R.mutHas(p.w.m, d.weather));
       if (!all.length) return;
       const p = all[Math.floor(Math.random() * all.length)]; w.hits++;
       const sure = w.hits >= D.strike.sure, hit = sure || Math.random() < D.strike.chance;
       this.bolts.push({ t: 0, a: [p.at[0] + rnd(-8, 8), 70, p.at[2] + rnd(-8, 8)], b: p, c: c[0], kind: w.kind });
-      this.g.soon(0.16, () => { s.bits.burst([p.at[0], 2, p.at[2]], 26, [...c, [1, 1, 1]], { speed: 15, s: 0.5, up: 12, glow: 1 }); play(w.kind === "lightning" ? "thunder" : "boom"); if (hit) { w.hits = 0; if (G.strike(p.w.id, d.weather)) UI.line(`${p.w.s.toUpperCase()} IS ${R.MUT.get(d.weather).word} NOW!`, "good"); } });
+      this.g.soon(0.16, () => { s.bits.burst([p.at[0], 2, p.at[2]], 26, [...c, [1, 1, 1]], { speed: 15, s: 0.5, up: 12, glow: 1 }); play(w.kind === "lightning" ? "thunder" : "boom"); if (hit) { w.hits = 0; if (G.strike(p.w.id, d.weather)) UI.line(`${G.nameOf(p.w)} IS ${R.MUT.get(d.weather).word} NOW!`, "good"); } });
     }
   }
   zap(dt) { const s = this.s; this.bolts = this.bolts.filter((b) => { b.t += dt; if (b.t > 0.42) return false; const end = b.b ? [b.b.at[0], 1, b.b.at[2]] : [b.a[0], -DROP, b.a[2]], n = 7, thin = 1 - b.t / 0.42; let p = b.a; for (let i = 1; i <= n; i++) { const q = mix3(b.a, end, i / n), w = i < n ? 3.4 : 0; q[0] += Math.sin(i * 7.7 + Math.floor(b.t * 9) + b.a[0]) * w; q[2] += Math.cos(i * 5.1 + Math.floor(b.t * 9) + b.a[2]) * w; s.ray(p, q, b.c, 0.7 * thin + 0.1, 1); p = q; } return true; }); }

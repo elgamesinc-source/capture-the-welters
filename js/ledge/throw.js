@@ -4,6 +4,9 @@
 import * as R from "./rules.js";
 import * as G from "./state.js";
 import { Beast, DROP, TAU, add3, clamp, ease, lane, len, mix, mix3, warm } from "./scene.js";
+import { Pair, SMASH } from "./pair.js";
+import { Mud, Photo } from "./extras.js";
+import { mash } from "../mash.js";
 import { play } from "../sound.js";
 const { D } = R, P = D.place, RAD = Math.PI / 180;
 const unit = (a) => { const n = Math.hypot(...a) || 1; return a.map((v) => v / n); };
@@ -44,6 +47,15 @@ export class Throw {
     }
     for (const [key, h] of this.herd) if (!live.has(key) && h !== this.chosen) { h.beast.drop(); this.herd.delete(key); }
   }
+  hide() {
+    let best = null, near = Infinity;
+    for (const h of this.herd.values()) { if (!h.beast.actor || this.why(h)) continue; const along = Math.abs(h.l) / (P.laneHalf * 2), off = Math.abs(0.5 - along - 0.25) - h.m.zone * 2; if (Math.abs(h.l) < P.laneHalf - 4 && off < near) { near = off; best = h; } }
+    if (!best) return;
+    const z = best.m.zone, Z = D.zones[z - 1]; let pick = best.m;
+    for (let n = 0; n < D.mystery.tries; n++) { const m = R.member(G.S.seed, z, 1 + Math.floor(Math.random() * R.bandCount(z, this.top)), Math.floor(Math.random() * 4000)); if (!R.holds(G.S.power, z, m.species)) continue; pick = m; if (!G.S.found[`${m.species}:plain`]) break; }
+    best.beast.drop(); best.m = { ...best.m, species: pick.species, pick: Z.species.indexOf(pick.species) + 1 }; best.k *= D.mystery.scale;
+    best.beast = this.s.beast(pick.species, z, "plain", ""); best.beast.tint = [0.03, 0.03, 0.05, 1]; best.dark = true; this.dark = best;
+  }
   clearHerd() { for (const h of this.herd.values()) if (h !== this.chosen) h.beast.drop(); this.herd.clear(); }
 
   // ------------------------------------------------------------ the press
@@ -56,8 +68,10 @@ export class Throw {
     const low = R.band(1)[0] + 75;
     this.range = [low, Math.max(this.reach + D.pick.ahead - 75, low)];
     this.middle = this.boss ? clamp((R.band(this.boss.zone)[0] + R.band(this.boss.zone)[1]) / 2, ...this.range) : this.range[1];
-    this.glide = 0; this.hover = null; this.only = false; this.chosen = null;
-    this.ui.view("aim", { king: this.boss, top: this.top, first: G.S.catches === 0 });
+    this.glide = 0; this.hover = null; this.only = false; this.chosen = null; this.mate = null; this.pair = null; this.adds = []; this.now1 = null; this.again = false; this.got = null;
+    // (A black shape now and then, never two running, never beside a KING.)
+    this.riddle = !this.boss && !G.learning() && (this.test === "mystery" || R.mysteryDue(G.S.catches, G.S.last1 === "mystery")); this.dark = null;
+    this.ui.view("aim", { king: this.boss, mystery: this.riddle, top: this.top, first: G.S.catches === 0 });
     this.go("rise"); play("hop");
     for (let i = Math.max(1, this.top - 1); i <= Math.min(22, this.top + 1); i++) warm(i);
   }
@@ -105,9 +119,36 @@ export class Throw {
     this.quick = S.throws > D.charge.fullThrows; this.long = this.quick ? D.charge.quick : D.charge.full; this.pumps = 0; this.beat = 0;
     this.tier = clamp(Math.ceil((this.studs / R.laneLength) * 8), 1, 8);
     this.home = [...this.s.hunter.at];
+    this.mystery = !!h.dark;
+    if (!h.m.king && !h.dark && !G.learning() && (this.test === "mash" || R.mashDue(S.catches, S.last1 === "mash"))) this.grab(h);
+    const L = this.luck, start = D.lassos[this.lasso - 1].luck, made = (this.made = { start: 0, each: L.each, times: 1 }), part = (word, times) => { if (times > 1.004) this.add(times >= 2 ? `${word} X${Math.floor(times * 10 + 0.5) / 10}` : `${word} +${Math.floor((times - 1) * 100 + 0.5)}%`, "go", () => { made.times *= times; }); };
+    this.adds = []; this.now1 = null;
+    this.add(`LASSO +${R.cash(start)}`, "gold", () => { made.start = start; }); part("PETS", L.pets); part("MEGA THROW", L.mega); part("PIÑATA", L.pinata);
     this.ui.view("cut"); play("good");
     this.go("home"); this.noEdge();
   }
+  // Another one of its zone, if the two can be joined.
+  grab(h) {
+    const Z = D.zones[h.m.zone - 1], pack = h.beast.pack();
+    for (let n = 0; n < D.mash.tries; n++) {
+      const other = Z.species[Math.floor(Math.random() * Z.species.length)];
+      if (other === h.m.species) continue;
+      const a = pack?.get(h.m.species.toUpperCase()), b = pack?.get(other.toUpperCase());
+      if (!a || !b || !mash(a, b)) continue;
+      this.mate = other; this.pair = { beast: this.s.beast(other, h.m.zone), made: this.s.beast(`${h.m.species}+${other}`, h.m.zone), k: h.k }; return;
+    }
+  }
+  // ------------------------------------------- what the LUCK is made of
+  // Each part is a pill of its own: read, then it flies into the number.
+  add(words, tone, into, long) { this.adds.push({ words, tone, into, long }); }
+  stepAdds(dt) {
+    let a = this.now1;
+    if (!a) { a = this.adds.shift(); if (!a) return; a.t = 0; this.now1 = a; this.ui.add(a.words, a.tone, 0, true); play("pop", 4); return; }
+    a.t += dt; const read = a.long ? 0.72 : 0.42, u = (a.t - read) / 0.18;
+    if (u > 0 && u < 1 && a.into) this.ui.add(a.words, a.tone, u); else if (u >= 1) { this.now1 = null; this.ui.add(null); if (a.into) { a.into(); play("pop", 7); } }
+  }
+  // (The next thing begins: what still waits goes in at once.)
+  allIn() { for (const a of (this.now1 ? [this.now1] : []).concat(this.adds)) a.into?.(); this.adds = []; this.now1 = null; this.ui.add(null); }
   back() { if (this.phase !== "aim" && this.phase !== "rise") return; this.end(null); }
 
   // ------------------------------------------------------------- each frame
@@ -120,10 +161,11 @@ export class Throw {
       this.run(dt, this.middle - 100, this.middle + 210, this.top);
       this.setCam(this.aimView(this.middle)); this.edge();
       const hot = this.point ? this.near(this.point[0], this.point[1], false) : null;
+      if (this.riddle && (!this.dark || !this.herd.has(this.dark.key))) this.hide();
       if (this.hover && this.hover !== hot) this.hover.beast.rim = 0;
       this.hover = hot;
-      const king = [...this.herd.values()].find((x) => x.m.king), show = hot || king;
-      if (show?.beast.actor) { const no = this.why(show), rare = D.zones[show.m.zone - 1].rarities[show.m.pick - 1], p = s.at2d(add3(show.beast.pose[0], [0, 1, 0], show.beast.box.high * 1.12)); show.beast.rim = 1.1 + 0.3 * Math.sin(now * 8); show.beast.rimColor = no ? [1, 0.2, 0.2] : [1, 0.9, 0.4]; this.ui.tag(p && { x: p[0], y: p[1], text: show.m.king ? "KING " + show.m.species.toUpperCase() : show.m.species.toUpperCase(), sub: no || rare, tone: no ? "#ff6a5a" : TONES[rare] }); }
+      const king = [...this.herd.values()].find((x) => x.m.king), show = hot || king || (this.dark?.beast.actor && this.herd.has(this.dark.key) ? this.dark : null);
+      if (show?.beast.actor) { const no = this.why(show), rare = D.zones[show.m.zone - 1].rarities[show.m.pick - 1], p = s.at2d(add3(show.beast.pose[0], [0, 1, 0], show.beast.box.high * 1.12)); show.beast.rim = 1.1 + 0.3 * Math.sin(now * 8); show.beast.rimColor = no ? [1, 0.2, 0.2] : [1, 0.9, 0.4]; this.ui.tag(p && (show.dark ? { x: p[0], y: p[1], text: D.mystery.words.over, sub: no || "", tone: "#ffd23c" } : { x: p[0], y: p[1], text: no || (show.m.king ? "KING" : rare), tone: no ? "#ff6a5a" : show.m.king ? "#ffd23c" : TONES[rare] })); }
       else this.ui.tag(null);
       this.ui.aim({ zone: R.bandAt(clamp(this.middle + 10, 11, R.laneLength - 30)) || 1, share: this.share(), top: this.top });
     } else if (this.phase === "home") {
@@ -139,6 +181,8 @@ export class Throw {
       this.orbit(this.from, to, c.at0, u); this.lineTo(0.6);
       if (u >= 1) { this.go("show"); play("yank", 0); }
     } else if (this.phase === "show") this.showing(dt);
+    else if (this.phase === "photo") this.snap.step(dt, c.beast, c.k);
+    else if (this.phase === "mud") { if (this.mud.step(dt)) { this.ui.says(null); this.mud = null; this.end(null); } }
     else if (this.phase === "back") { const g = this.behind(); this.blend(g, this.t / 0.7, 2); if (this.t >= 0.7) { s.cam.yaw = Math.PI / 2; s.cam.pitch = 0.32; const d = this.after; this.phase = null; this.done(d); } }
   }
   behind() { const c = this.s.cam, h = this.s.hunter, yaw = Math.PI / 2; return { eye: [h.at[0] - Math.sin(yaw) * 0.95 * c.far, h.at[1] + 4.6 + 0.3 * c.far, h.at[2]], at: [h.at[0], h.at[1] + 4.6, h.at[2]], fov: 70 }; }
@@ -174,7 +218,8 @@ export class Throw {
     if (this.phase === "wind" && this.t / this.long < 0.86) { this.pumps++; this.t += 0.13; this.pulse(this.pumps, 0.6); play("pop", Math.min(9, this.pumps)); this.ui.pumped(this.pumps); return true; }
     if (this.phase === "ring") return this.hit();
     if (this.phase === "show") return this.skip();
-    return false;
+    if (this.phase === "mud") this.mud.press();
+    return this.phase === "mud" || this.phase === "photo";
   }
   wind(dt) {
     const s = this.s, h = s.hunter, u = Math.min(this.t / this.long, 1), c = this.rope.aura.map(rgb);
@@ -214,8 +259,8 @@ export class Throw {
     for (let i = 0; i < 10; i++) { const t = (((i * 37 + s.now * 260) % 200) + 200) % 200, g = i * 2.4; s.glow.push(loop[0] + 90 - t, loop[1] + Math.sin(g) * 11 + 2, loop[2] + Math.cos(g) * 15, 9, 0.09, 0.09, [1, 1, 1], null, 1); }
     const b = ease(this.t / 0.4), f = this.from;
     this.setCam({ eye: mix3(f.eye, v.eye, b), at: mix3(f.at, v.at, b), fov: mix(f.fov, 60 + 24 * Math.sin(Math.PI * Math.min(1, u * 1.1)) * Math.min(1, this.studs / 300), b) });
-    const st = Math.round(this.studs * R.flightShare(u)); this.ui.fly({ studs: st, share: st / Math.max(this.reach, 1), luck: R.throwLuck(this.lasso, st, 1, this.luck.each), zone: R.bandAt(Math.max(loop[0], 11)) });
-    if (u >= 1) { play("hook"); this.ui.fly(null); this.go("ring"); this.wait = D.ring.lead; this.hold = 0; this.ui.view("ring", { king: this.chosen.m.king && { need: this.need, tier: this.chosen.m.king }, first: G.S.catches < 2 }); this.ui.meter({ period: this.meter.period, window: this.meter.window, tries: this.tries, all: this.base.tries, need: this.need, hits: 0 }); }
+    const st = Math.round(this.studs * R.flightShare(u)), m = this.made; this.ui.fly({ studs: st, share: st / Math.max(this.reach, 1) }); this.stepAdds(dt); this.ui.luck((m.start + st * m.each) * m.times);
+    if (u >= 1) { play("hook"); this.allIn(); this.ui.luck((m.start + this.studs * m.each) * m.times); this.go("ring"); this.wait = D.ring.lead; this.hold = 0; this.ui.view("ring", { king: this.chosen.m.king && { need: this.need, tier: this.chosen.m.king }, first: G.S.catches < 2 }); this.ui.meter({ period: this.meter.period, window: this.meter.window, tries: this.tries, all: this.base.tries, need: this.need, hits: 0 }); }
   }
 
   // ---------------------------------------------------------------- the bar
@@ -227,7 +272,7 @@ export class Throw {
   }
   ringing(dt) {
     const v = this.ringView(), b = ease(this.t / 0.6), f = this.from, m = this.meter, s = this.s;
-    this.stand(dt, 1); s.hunter.pose = "pull"; this.lineTo(0.75 + 0.2 * Math.sin(s.now * 6));
+    this.stand(dt, 1); s.hunter.pose = "pull"; this.lineTo(0.75 + 0.2 * Math.sin(s.now * 6)); if (this.got) this.stepAdds(dt);
     this.setCam({ eye: mix3(f.eye, v.eye, b), at: mix3(f.at, v.at, b), fov: mix(f.fov, v.fov, b) });
     if (this.hold > 0) { this.hold -= dt; if (this.hold <= 0) { if (this.tries <= 0) return this.lost(); this.wait = 0.25; this.ui.ringWord(null); } return; }
     if (this.wait > 0) { this.wait -= dt; this.clock0 = 0; if (this.wait <= 0) this.began = performance.now(); }
@@ -252,29 +297,44 @@ export class Throw {
     s.bits.burst(add3(c.at0, [0, 1, 0], c.beast.box.centre), g.id === "perfect" ? 40 : 18, this.rope.aura.map(rgb).concat([[1, 1, 1]]), { speed: 16, s: 0.5, up: 12, glow: 1 });
     c.beast.flash = 0.8; setTimeout(() => { c.beast.flash = 0; }, 90);
     if (this.hits < this.need) { this.meter = R.kingRing(this.base, c.m.king, this.hits); this.hold = 0.55; const left = this.need - this.hits; this.ui.ringWord(left === 1 ? D.king.words.last : R.fill(D.king.words.left, left), "good"); this.ui.meter({ period: this.meter.period, window: this.meter.window, tries: this.tries, all: this.base.tries, need: this.need, hits: this.hits }); return true; }
-    this.ui.ringWord(g.luck > 1 ? `${g.word} x${g.luck} LUCK` : g.word, g.id);
+    this.ui.ringWord(g.word, g.id);
     this.caught(); return true;
   }
-  lost() { play("miss"); if (this.chosen.m.king) G.kingLost(); G.missed(); this.ui.hint(this.chosen.m.king ? R.fill(D.king.words.lostLine, D.king.again) : D.words.away, 2); this.end(null); }
+  lost() { play("miss"); if (this.chosen.m.king) G.kingLost(); G.missed(); G.S.last1 = ""; this.ui.meter(null);
+    // (A hunter's first can't be lost, and a KING only walks off.)
+    if (this.chosen.m.king || G.S.catches === 0) { this.ui.hint(this.chosen.m.king ? R.fill(D.king.words.lostLine, D.king.again) : D.words.away, 2); return this.end(null); }
+    if (this.dark) this.chosen.beast.tint = [0.03, 0.03, 0.05, 1];
+    this.ui.view("mud"); this.mud = new Mud(this.s, this.chosen, this.ui); this.go("mud"); }
 
   // ------------------------------------------------------------ hauled home
   caught() {
     const c = this.chosen, s = this.s, S = G.S, L = this.luck;
     const before = S.catches;
-    this.got = G.roll(c.m, { shoes: this.shoes, studs: this.studs, lasso: this.lasso, grade: this.grade, each: L.each, pets: L.pets, mega: L.mega, pinata: L.pinata, king: c.m.king });
+    this.got = G.roll(c.m, { shoes: this.shoes, studs: this.studs, lasso: this.lasso, grade: this.grade, each: L.each, pets: L.pets, mega: L.mega, pinata: L.pinata, king: c.m.king, mash: this.mate });
+    S.last1 = this.mystery ? "mystery" : this.mate ? "mash" : "";
+    // What is added to the LUCK on the way home, each a pill of its own.
+    const tapped = this.grade.luck, streak = R.streakLuck(this.got.streak), m = this.made; this.shown = (m.start + this.studs * m.each) * m.times; this.adds = []; this.now1 = null;
+    const by = (times) => (times > 1 ? () => { this.shown *= times; } : null);
+    if (this.got.bonus) this.add(D.bonus.words.home, "gold", null, true);
+    if (this.pair) this.add(D.mash.words.two, "gold", null, true);
+    this.add(tapped > 1 ? `${this.grade.word} +${Math.round((tapped - 1) * 100)}% LUCK` : this.grade.word, tapped > 1.2 ? "gold" : "go", by(tapped), tapped > 1);
+    if (this.got.streak >= D.streak.from) this.add(R.fill(D.streak.words, this.got.streak, Math.round((streak - 1) * 100)), "red", by(streak), true);
+    if (this.got.best.studs) this.add(D.words.farBest, "gold", null, true);
     this.grade = null;
     const quickNow = before === 0 ? "first" : S.throws > D.dicePlan.quickAfter, r = this.got.roll;
     this.plan = R.showPlan(this.studs, this.got.luck, r.rung, quickNow, this.shoes.length);
     this.dice = R.shoePlan(this.shoes.length, quickNow); this.yanks = R.yankTimes(this.plan.yanks, quickNow);
-    const p = this.plan; this.T = { float: p.haul, dice: p.haul + p.float, build: p.haul + p.float + p.dice, burst: p.haul + p.float + p.dice + p.build };
+    const p = this.plan, two = this.pair ? SMASH.total : 0; this.T = { float: p.haul, mash: p.haul + p.float, dice: p.haul + p.float + two, build: p.haul + p.float + two + p.dice, burst: p.haul + p.float + two + p.dice + p.build };
     // (A giant King hangs at a size the view holds.)
     c.k = c.m.king ? R.D.body[c.m.zone - 1] * D.king.scale.rope : c.k;
-    const b = c.beast.box, k = c.k / (c.beast.pose?.[2] || c.k); this.box = { half: b.half * k, wide: b.wide * k, radius: b.radius * k, centre: b.centre * k, high: b.high * k };
+    this.box = this.one = this.sizeOf(c.beast, c.k);
+    if (this.pair) { const o = this.sizeOf(this.pair.beast, c.k), gap = Pair.gap(this.box.side * 2, o.side * 2), wide = gap + Math.max(this.box.side, o.side), half = Math.max(this.box.half, o.half); Object.assign(this.pair, { box: o, gap, hit: 0 }); this.box = { ...this.box, half, wide: Math.max(this.box.wide, o.wide, wide), high: half * 2, centre: half, radius: Math.hypot(half, wide) }; this.both = this.box; }
     const near = clamp(this.home[2], -24, 24);
     this.lip = lane(7, near); this.rest = [this.home[0] + 10 + this.box.wide, this.home[1] + 4.5 + this.box.half - this.box.centre, near]; this.side = this.home[2] > 2 ? -1 : 1;
-    this.done1 = { bump: 0, hit: 0, yank: 0, burst: false };
+    this.done1 = { bump: 0, hit: 0, yank: 0, burst: false, popped: false };
     setTimeout(() => { if (this.phase === "ring") { this.ui.view("show"); this.go("orbit"); } }, 620); this.hold = 99; this.tries = 9;
   }
+  sizeOf(beast, k) { const a = beast.actor; if (!a) return { half: 2 * k, wide: 2 * k, side: 1.6 * k, radius: 3.2 * k, centre: 2 * k, high: 4 * k }; return { half: (a.tall * k) / 2, wide: (Math.max(a.long, a.wide) * k) / 2, side: (a.wide * k) / 2, radius: (Math.hypot(a.tall, a.long, a.wide) * k) / 2, centre: (a.tall * k) / 2, high: a.tall * k }; }
   heaves() { return Math.max(Math.floor((this.plan.haul - 0.55) / 0.62 + 0.5), 1); }
   homeShare(t) { const w = clamp((t - 0.55) / Math.max(this.plan.haul - 0.55, 0.1), 0, 1); return w * w * (3 - 2 * w); }
   last(list, from, t) { let n = 0, at = Infinity; for (const x of list) if (t - from >= x) { n++; at = t - from - x; } return [n, at]; }
@@ -302,8 +362,9 @@ export class Throw {
   strain(t) { return clamp((t - this.T.build) / Math.max(this.plan.build, 0.1), 0, 1); }
   chase(t) { const a = mix3(this.chosen.at0, this.lip, this.homeShare(t)), b = this.box, w = clamp((t - 0.55) / Math.max(this.plan.haul - 0.55, 0.1), 0, 1); const eye = [a[0] + 8.5 + b.radius * 1.4, a[1] + 4.2 + b.radius * 0.5, a[2] + this.side * 4 * Math.sin(w * Math.PI * 1.5)]; return { eye, at: [a[0] - 12, a[1] + b.centre + 1.5 + 3 * ease((w - 0.55) / 0.45), a[2]], fov: 60 }; }
   // The hanging Welter, whole, between the top words and the horseshoes.
+  boxAt(t) { if (!this.pair) return this.box; const u = ease((t - this.T.mash - SMASH.ball) / (SMASH.total - SMASH.ball)), a = this.both, b = this.one, o = {}; for (const k of Object.keys(b)) o[k] = mix(a[k], b[k], u); return o; }
   floatCam(t) {
-    const T = this.T, b = this.box, mid = add3(this.rest, [0, 1, 0], b.centre), long = Math.max(T.burst - T.float, 0.1), aside = 0.42 + 0.16 * (Math.min(Math.max(t - T.float, 0) / long, 1) - 0.5) * 2, way = unit([Math.cos(aside), -0.2, Math.sin(aside) * this.side]);
+    const T = this.T, b = this.boxAt(t), mid = add3(this.rest, [0, 1, 0], b.centre), long = Math.max(T.burst - T.float, 0.1), aside = 0.42 + 0.16 * (Math.min(Math.max(t - T.float, 0) / long, 1) - 0.5) * 2, way = unit([Math.cos(aside), -0.2, Math.sin(aside) * this.side]);
     const H = innerHeight, half = Math.tan(30 * RAD), row = 1 - ease((t - T.dice - this.dice.hits.at(-1)) / 0.7), words = ease((t - T.burst) / 0.6), top = clamp((this.ui.under() + 10) / H, 0, 0.6), foot = 1 - 0.07 - 0.2 * row - 0.17 * words, hi = Math.atan((2 * top - 1) * half), lo = Math.atan((2 * foot - 1) * half), under = (hi + lo) / 2, tall = Math.max(((lo - hi) / 2) * 0.9, 2 * RAD);
     const flat = Math.atan(half * this.s.stage.aspect * 0.94), need = Math.max(Math.max(b.radius, 0.5) / Math.sin(tall), b.radius / Math.sin(flat)), close = ease((t - T.build) / this.plan.build), wide = mix(1.32, 1, close) + (t >= T.burst ? 0.04 * ease((t - T.burst) / 0.5) : 0), eye = add3(mid, way, need * wide), f = way.map((v) => -v), r = unit([-f[2], 0, f[0]]), up = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
     return { eye, at: [0, 1, 2].map((i) => eye[i] + (f[i] * Math.cos(under) + up[i] * Math.sin(under)) * 40), fov: 60 };
@@ -325,18 +386,44 @@ export class Throw {
   }
   skip() {
     const t = this.t, T = this.T;
+    this.allIn();
     if (t >= T.burst) { if (t >= T.burst + 0.5) this.on1(); return true; }
     if (G.S.throws > 1) { // a tap hurries the show along
-      if (t < T.dice) this.t = T.dice - 0.01; else if (t < T.build) { this.t = T.build - 0.01; } else this.t = T.burst - 0.01;
+      if (this.pair && t < T.mash) this.t = T.mash - 0.01; else if (t < T.dice) this.t = Math.max(t, T.dice - 0.01); else if (t < T.build) { this.t = T.build - 0.01; } else this.t = T.burst - 0.01;
     }
     return true;
   }
+  // The two as the one they are now.
+  pop1() {
+    const c = this.chosen, p = this.pair, D1 = this.done1, s = this.s; if (D1.popped) return;
+    D1.popped = true; c.beast.drop(); p.beast.drop(); c.beast = p.made; this.one = this.sizeOf(c.beast, c.k); if (c.beast.actor) c.beast.set(this.rest, Math.PI / 2, c.k, { speed: 0 });
+    const mid = add3(this.rest, [0, 1, 0], this.one.centre); play("boom"); play("win", 2); s.cam.shake = 1.1;
+    for (let i = 0; i < 2; i++) s.bits.burst(mid, 40, Pair.goo.map(rgb).concat([[1, 1, 1]]), { speed: 24 + i * 6, s: 0.6, up: 14, glow: 1, fall: 20 }); c.beast.flash = 0.9;
+    this.ui.add(null);
+  }
+  // Two on the rope: side by side home, then THE SMASH. -> where the first is
+  twoStep(dt, t, at) {
+    const s = this.s, c = this.chosen, p = this.pair, T = this.T, since = t - T.mash, still = G.S.set.calm, r = Math.max(this.one.radius, p.box.radius) * 0.95, mid = add3(at, [0, 1, 0], this.both.centre), [aside, high] = Pair.leap(t), k = c.k * Pair.size(since, still), run = t < T.float ? 20 : 0;
+    const place = (beast, who, box) => { const o = Pair.at(since, who, p.gap, r, still); beast.set([at[0] + o.out, at[1] + o.up + (who > 0 ? high : 0) + (since > SMASH.ball - 0.35 ? (this.both.centre - box.centre * Pair.size(since, still)) * ease((since - SMASH.ball + 0.35) / 0.35) : 0), at[2] + (o.side + (who > 0 ? aside : 0)) * -this.side], Math.PI / 2, k, { speed: run }, t < T.float ? -0.19 : 0, o.tip * who * this.side); beast.step(dt); return o; };
+    place(c.beast, -1, this.one); place(p.beast, 1, p.box); s.add(p.beast);
+    const [n, last] = Pair.hits(since);
+    if (since > 0 && !p.said) { p.said = true; this.allIn(); this.ui.add(D.mash.words.merge, "gold", 0, true); }
+    if (n > p.hit) { p.hit = n; this.ui.add(D.mash.words.hits[n - 1], "gold", 0, true); play("boom"); play("hop"); s.cam.shake = 0.5 + n * 0.25; s.bits.burst(mid, 16 + n * 8, [[1, 0.9, 0.3], [1, 1, 1], ...Pair.goo.map(rgb)], { speed: 16 + n * 4, s: 0.5, up: 10, glow: 1 }); }
+    if (n && last < 0.3) { const u = last / 0.3, q = this.both.radius * (0.35 + u * 0.9); for (let i = 0; i < 16; i++) { const g = (i / 16) * TAU; s.glow.push(mid[0] + 2, mid[1] + Math.sin(g) * q, mid[2] + Math.cos(g) * q, 0.3, 0.9 * (1 - u), 0.9 * (1 - u), [1, 1, 1], [g, 0, 0], 1); } }
+    // The rope winding them in, and the ball.
+    const full = Pair.ball(since), wound = ease((since - SMASH.ball + 0.6) / 0.6);
+    if (wound > 0) for (let i = 0; i < 4; i++) { const g = i * 0.8 + since * 9, q = this.both.radius * mix(1.5, 0.95, wound); s.ring(mid, q, [Math.sin(g) * 0.9, Math.cos(i * 1.9), Math.cos(g) * 0.9], 0.34, this.rope, since * 12); }
+    if (full > 0) { const q = r * 1.7 * full, j = Math.sin(since * 60) * 0.12; Pair.goo.forEach((color, i) => { const g = since * 7 + i * 2.1, o = q * 0.2; s.loose.push({ at: [mid[0] + Math.cos(g) * o, mid[1] + Math.sin(g * 1.3) * o + j, mid[2] + Math.sin(g) * o], size: [q, q * (1 + j), q], color, kind: 1 }); }); if (Math.random() < 0.6) s.bits.burst(mid, 3, Pair.goo.map(rgb), { speed: 14, s: 0.4, up: 6, glow: 1 }); }
+  }
   showing(dt) {
+    if (this.pair && this.t >= this.T.mash + SMASH.pop) this.pop1();
+    this.shownLuck(dt);
     const s = this.s, c = this.chosen, T = this.T, r = this.got.roll, D1 = this.done1, t = this.t, [at, tilt, roll, yaw, size] = this.animal(t), b = c.beast, look = R.lookAt(r.rung), aura = this.rope.aura.map(rgb), still = G.S.set.calm;
     // (Its nose points out over the lane: it is pulled home backwards.)
-    b.set(at, Math.PI / 2 + yaw, c.k * size, t < T.float ? { speed: 20 } : t >= T.burst ? { speed: 0, joy: clamp((t - T.burst) / 1.2, 0, 1) < 1 ? clamp((t - T.burst) / 1.2, 0, 1) : undefined } : { speed: 0 }, tilt, roll);
+    if (this.pair && !D1.popped) this.twoStep(dt, t, at);
+    else b.set(at, Math.PI / 2 + yaw + (this.pair ? Pair.made(t - T.mash, still)[1] : 0), c.k * size * (this.pair ? Pair.made(t - T.mash, still)[0] : 1), t < T.float ? { speed: 20 } : t >= T.burst ? { speed: 0, joy: clamp((t - T.burst) / 1.2, 0, 1) < 1 ? clamp((t - T.burst) / 1.2, 0, 1) : undefined } : { speed: 0 }, tilt, roll);
     b.step(dt); s.add(b);
-    const mid = add3(at, [0, 1, 0], this.box.centre);
+    const mid = add3(at, [0, 1, 0], this.boxAt(t).centre);
     // Hauling: the pull in his arms, dirt under it.
     s.hunter.pose = t < T.burst ? "pull" : "cheer"; this.pull = t < T.float ? Math.max(0, Math.sin(TAU * this.heaves() * clamp((t - 0.55) / Math.max(this.plan.haul - 0.55, 0.1), 0, 1))) : t > T.build && t < T.burst ? Math.max(0, this.spring(this.last(this.yanks, T.build, t)[1])) : 0;
     if (t < T.float) { const w = clamp((t - 0.55) / Math.max(this.plan.haul - 0.55, 0.1), 0, 1), bump = Math.floor(this.heaves() * 1.5 * w); if (bump > D1.bump) { D1.bump = bump; s.bits.burst([at[0], at[1] + 0.4, at[2]], 12, [[0.8, 0.66, 0.44], [0.6, 0.46, 0.3], [0.5, 0.78, 0.3]], { speed: 12, s: 0.7, up: 9, floor: -DROP }); s.cam.shake = Math.max(s.cam.shake, 0.22); play("hop"); } }
@@ -347,23 +434,29 @@ export class Throw {
       for (const [i, [off, lean]] of [[-0.3, 14], [0.02, -30], [0.02, 30], [0.31, -12]].entries()) { const u = clamp((t - (T.build - 0.3) - i * 0.085) / 0.3, 0, 1); if (u > 0) { const big = 1 + 1.7 * (1 - u * u) - 0.1 * Math.sin(Math.PI * u) * u, g = lean * RAD + roll; s.ring(add3(mid, [off * this.box.wide * 1.6, 0, 0]), Math.max(this.box.half, this.box.wide * 0.62) * 0.92 * big, [Math.cos(g), Math.sin(g), 0], 0.34, this.rope); } }
     }
     // The horseshoes' luck, then the yanks.
-    if (t >= T.dice && t < T.build) { const [n] = this.last(this.dice.hits, T.dice, t); this.ui.shoes(this.shoes, this.dice, t - T.dice, this.base1()); if (n > D1.hit) { D1.hit = n; play("yank", n); s.cam.shake = Math.max(s.cam.shake, 0.3 + n * 0.04); s.bits.burst(mid, 10, [[1, 0.85, 0.3], [1, 1, 1]], { speed: 14, s: 0.4, up: 9, glow: 1 }); b.flash = 0.55; } }
+    if (t >= T.dice && t < T.build) { const [n] = this.last(this.dice.hits, T.dice, t); this.ui.shoes(this.shoes, this.dice, t - T.dice); if (n > D1.hit) { D1.hit = n; play("yank", n); this.allIn(); this.ui.add(`LUCK X${this.shoes[n - 1]}`, "gold", 0, true); s.cam.shake = Math.max(s.cam.shake, 0.3 + n * 0.04); s.bits.burst(mid, 10, [[1, 0.85, 0.3], [1, 1, 1]], { speed: 14, s: 0.4, up: 9, glow: 1 }); b.flash = 0.55; } }
     else this.ui.shoes(null);
-    const cover = ease((t - T.build + 0.3) / 0.5) * (t < T.burst ? 1 : 0);
+    const cover = this.mystery ? (t < T.burst ? 1.06 : 0) : ease((t - T.build + 0.3) / 0.5) * (t < T.burst ? 1 : 0);
     b.tint = cover > 0 ? [0.06, 0.05, 0.12, cover * 0.94] : null;
     b.flash = Math.max(0, b.flash - dt * 5);
     if (t >= T.build - 0.1 && t < T.burst) {
       const [n] = this.last(this.yanks, T.build, t);
-      if (n > D1.yank) { D1.yank = n; const [odds, rung] = R.yank(r.value, r.odds, n, this.plan.yanks), tone = COAT[R.lookAt(rung).id]; this.ui.odds(`1 IN ${R.cash(odds)}`, tone, n); play("yank", Math.min(9, n + 1)); s.cam.shake = Math.max(s.cam.shake, 0.4 + 0.12 * n); b.flash = 0.35; s.bits.burst(mid, 14 + n * 5, [...aura, [1, 1, 1]], { speed: 15 + n * 2, s: 0.45, up: 10, glow: 1 }); }
+      if (n > D1.yank) { D1.yank = n; const [odds, rung] = R.yank(r.value, r.odds, n, this.plan.yanks), tone = COAT[R.lookAt(rung).id]; this.ui.add(this.mystery ? R.mysteryAt(this.pair ? "" : c.m.species, n, this.plan.yanks) : `1 IN ${R.cash(odds)}`, this.mystery ? "#ffd23c" : tone, 0, true); play("yank", Math.min(9, n + 1)); s.cam.shake = Math.max(s.cam.shake, 0.4 + 0.12 * n); b.flash = 0.35; s.bits.burst(mid, 14 + n * 5, [...aura, [1, 1, 1]], { speed: 15 + n * 2, s: 0.45, up: 10, glow: 1 }); }
       // light leaking out between the ropes, more each yank
       const k = this.strain(t); for (let i = 0; i < 8 + k * 10; i++) { const g = i * 2.4 + t * 0.7, e = (i * 1.7) % 3 - 1.5, d = unit([Math.cos(g), e * 0.6, Math.sin(g)]), q = this.box.radius * (0.8 + k * 0.9 + 0.2 * Math.sin(t * 9 + i)); s.glow.push(mid[0] + d[0] * q * 0.8, mid[1] + d[1] * q * 0.8, mid[2] + d[2] * q * 0.8, 0.16 + k * 0.1, 0.16 + k * 0.1, q * 0.7, aura[i % 2], [-Math.asin(d[1]), Math.atan2(d[0], d[2]), 0], 1); }
     }
     if (t >= T.burst && !D1.burst) this.burst(mid, look);
     if (t >= T.burst) this.glory(t - T.burst, mid, look);
     this.setCam(this.showCam(t));
-    if (t > T.burst + 14 && !this.held) this.on1();
+    if (t > T.burst + 30 && !this.held) this.on1();
   }
-  base1() { return R.throwLuck(this.lasso, this.studs, 1, this.luck.each); }
+  // The number over it: its parts fly in, then the horseshoes one by one.
+  shownLuck(dt) {
+    const t = this.t, T = this.T; if (t >= T.burst) return;
+    if (t < T.mash || (!this.pair && t < T.dice)) this.stepAdds(dt);
+    let times = 1, last = Infinity; if (t >= T.dice) { const [n, x] = this.last(this.dice.hits, T.dice, t); for (let i = 0; i < n; i++) times *= this.shoes[i]; last = x; }
+    this.ui.luck(Math.min(this.shown * times, Math.max(this.got.luck, this.shown)), t < T.build && last < 0.5);
+  }
   burst(mid, look) {
     const s = this.s, c = this.chosen, g = this.got, grade = look.grade, tone = rgb([1, 3, 5].map((i) => parseInt(COAT[look.id].slice(i, i + 2), 16)));
     this.done1.burst = true; c.beast.tint = null; c.beast.coat(g.w.l, g.w.m || ""); c.beast.flash = 1;
@@ -374,26 +467,33 @@ export class Throw {
     for (let i = 0; i < (s.low ? 1 : 2) + (grade >= 4 ? 1 : 0); i++) setTimeout(() => s.bits.burst(mid, 34 + grade * 16, party, { speed: 20 + grade * 3, s: 0.55 + grade * 0.05, up: 16, glow: 1, fall: 22 }), i * 170);
     for (let i = 0; i < 20; i++) { const a = Math.random() * TAU; s.bits.add(mid, [Math.cos(a) * 24, 8 + Math.random() * 10, Math.sin(a) * 24], { c: rgb(this.rope.bands[i % this.rope.bands.length]), s: 0.5, life: 1, fall: 34 }); }
     s.finish(G.S.finish, mid, this.box.radius);
-    this.ui.odds(null);
+    this.ui.add(null); this.ui.luck(null);
     this.ui.prize(g, { tone: COAT[look.id] });
   }
   // What goes on behind it once it is out: rays by its coat's grade.
   glory(x, mid, look) {
-    const s = this.s, tone = rgb([1, 3, 5].map((i) => parseInt(COAT[look.id].slice(i, i + 2), 16))), n = (s.low ? 8 : 10) + look.grade * 2, eye = s.cam.eye, d = unit(add3(mid, eye, -1)), r = unit([-d[2], 0, d[0]]), u = [r[1] * d[2] - r[2] * d[1], r[2] * d[0] - r[0] * d[2], r[0] * d[1] - r[1] * d[0]], o = add3(mid, d, this.box.radius * 1.3), grow = ease(x / 0.35) * (1 - 0.35 * ease((x - 2.5) / 2));
+    const s = this.s, tone = rgb([1, 3, 5].map((i) => parseInt(COAT[look.id].slice(i, i + 2), 16))), n = 10 + look.grade * 2, eye = s.cam.eye, d = unit(add3(mid, eye, -1)), r = unit([-d[2], 0, d[0]]), u = [r[1] * d[2] - r[2] * d[1], r[2] * d[0] - r[0] * d[2], r[0] * d[1] - r[1] * d[0]], o = add3(mid, d, this.box.radius * 1.3), grow = ease(x / 0.35) * (1 - 0.35 * ease((x - 2.5) / 2));
     if (G.S.set.calm) return;
-    for (let i = 0; i < n; i++) { const g = (i / n) * TAU + s.now * 0.25, far = this.box.radius * (1.9 + (i % 2) * 0.5 + look.grade * 0.16) * grow, w = [0, 1, 2].map((j) => r[j] * Math.cos(g) + u[j] * Math.sin(g)), p = add3(o, w, far * 0.5 + 0.4), k = (0.35 + look.grade * 0.12) * (i % 2 ? 1 : 0.7); s.loose.push({ at: p, size: [far, k, 0.1], q: axes(w, [0, 1, 2].map((j) => -r[j] * Math.sin(g) + u[j] * Math.cos(g))), color: tone.map((v) => Math.round(Math.min(1, v * (i % 2 ? 1 : 0.85) + (i % 2 ? 0.1 : 0)) * 255)), glow: 1 }); }
+    s.fan = { at: o, r: this.box.radius * (2.7 + look.grade * 0.22) * (0.2 + 0.8 * grow), color: tone, turn: s.now * 1.1, rays: n / 2 + 1, show: Math.min(1, x * 5) * (0.72 + look.grade * 0.06) };
     if (s.frames % (s.low ? 8 : 4) === 0) { const a = Math.random() * TAU, q = this.box.radius; s.bits.add(add3(mid, [Math.cos(a) * q, Math.random() * q - q / 2, Math.sin(a) * q]), [0, 3, 0], { c: tone, s: 0.35, life: 1.1, fall: -2, glow: 1 }); }
   }
-  on1() { if (this.phase !== "show") return; play("tap"); this.ui.prize(null); this.end(this.got); }
+  on1(again) { if (this.phase !== "show") return; play("tap"); this.ui.prize(null); this.again = !!again; this.end(this.got); }
+  /** PHOTO: both on the deck, a picture in a frame, and back to the prize. */
+  photo() {
+    if (this.phase !== "show" || this.t < this.T.burst) return;
+    const t = this.t; this.ui.prize(null); this.ui.view("photo"); this.snap = new Photo(this.s, this.got, this.home, this.ui, () => { this.snap = null; this.ui.view("show"); this.ui.prize(this.got, { tone: COAT[this.got.w.l] }); this.phase = "show"; this.t = Math.max(t, this.T.burst + 1); }); this.go("photo");
+  }
   // Whatever happened, the view, the herd and the hunter come back.
   end(got) {
     const s = this.s, S = G.S;
-    this.ui.tag(null); this.ui.meter(null); this.ui.fly(null); this.ui.shoes(null); this.ui.odds(null); this.ui.ringWord(null);
+    this.ui.tag(null); this.ui.meter(null); this.ui.fly(null); this.ui.shoes(null); this.ui.add(null); this.ui.luck(null); this.ui.says(null); this.ui.ringWord(null); this.adds = []; this.now1 = null; this.pair?.beast.drop(); this.pair = null; this.mate = null; this.mystery = false; this.test = null;
     this.noEdge();
     if (this.chosen) { this.chosen.beast.drop(); this.chosen = null; }
     this.only = false; this.clearHerd(); this.grade = null; this.held = false;
     s.hunter.pose = "stand"; s.hunter.at = [-3.4, 0, s.hunter.at[2]]; s.hunter.yaw = Math.PI / 2;
     this.after = got;
+    if (got) got.again = this.again; this.got = null;
+    if (this.again) { this.phase = null; this.done(got); return; }
     if (got && S.catches <= 3) { const d = this.after; this.phase = null; this.done(d, true); return; }
     this.ui.view("base"); this.go("back");
   }

@@ -93,22 +93,41 @@ export const pack = (parts) => {
   return out;
 };
 
+// A soft fan of light behind a prize: one flat picture facing the view.
+const FAN_VS = `${HEAD}uniform mat4 uView; uniform vec3 uAt, uRight, uUp; out vec2 v; void main(){ v = vec2(gl_VertexID%2==0?-1.:1., gl_VertexID<2?-1.:1.); gl_Position = uView*vec4(uAt + uRight*v.x + uUp*v.y, 1.); }`;
+const FAN_FS = `${HEAD}in vec2 v; out vec4 o; uniform vec3 uColor; uniform float uTurn, uRays, uShow; void main(){ float r = length(v); if(r>=1.) discard; float a = atan(v.y,v.x)*uRays + uTurn, w = smoothstep(-.1,.45,sin(a)), out1 = 1.-r; float ray = w*out1*.62*smoothstep(.02,.2,r), core = pow(max(1.-r*1.55,0.),2.)*.85; float k = clamp((ray+core)*uShow,0.,1.); vec3 c = mix(uColor, vec3(1.), clamp(core*.75+.18,0.,1.)); o = vec4(c*k, k*.82); }`;
+// (What each is in the parts' file -> what it is on the real screen. A fourth: in the lane too.)
+const LIT = { "80,142,52": [68, 166, 50], "64,120,44": [58, 148, 44], "40,110,24": [46, 142, 34], "199,142,69": [212, 180, 84], "122,84,60": [140, 106, 82], "186,109,56": [156, 110, 68, 1] };
 export class Ground {
-  constructor(stage) { this.stage = stage; this.canvas = document.createElement("canvas"); this.signs = new Map(); this.raw = null; this.extra = new Map(); this.setUp(); stage.canvas.addEventListener("webglcontextrestored", () => { this.setUp(); if (this.raw) this.build(); this.extra.forEach((x, k) => this.put(k, x.parts)); this.signs.forEach((s) => { s.tex = null; }); }); }
+  constructor(stage) { this.stage = stage; this.canvas = document.createElement("canvas"); this.signs = new Map(); this.raw = null; this.extra = new Map(); this.setUp(); stage.canvas.addEventListener("webglcontextrestored", () => { this.setUp(); if (this.raw) this.build(); this.extra.forEach((x, k) => this.put(k, x.parts)); this.signVao = null; this.signs.forEach((s) => { s.tex = s.buffer = null; }); }); }
   setUp() {
     const gl = this.stage.gl;
     const make = (vs, fs) => { const p = gl.createProgram(); for (const [k, t] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(k); gl.shaderSource(s, t); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); } gl.linkProgram(p); const at = {}; for (let i = 0; i < (gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0); i++) { const n = gl.getActiveUniform(p, i).name; at[n] = gl.getUniformLocation(p, n); } return { p, at }; };
-    this.solid = make(VS, FS); this.sky = make(SKY_VS, SKY_FS); this.sign = make(SIGN_VS, SIGN_FS);
+    this.solid = make(VS, FS); this.sky = make(SKY_VS, SKY_FS); this.sign = make(SIGN_VS, SIGN_FS); this.fanned = make(FAN_VS, FAN_FS);
     this.none = gl.createVertexArray();
     this.shapes = [0, 1, 2, 3].map((k) => { const data = shape(k), buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return { buffer, count: data.length / 6 }; });
+  }
+  // `f`: { at, r, color, turn, rays, show }, over what is behind it.
+  fan(f) {
+    const gl = this.stage.gl, { p, at: u } = this.fanned, at = (n) => u[n], m = this.stage.look; if (f.show <= 0.01) return;
+    gl.useProgram(p); gl.enable(gl.BLEND); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.none);
+    gl.uniformMatrix4fv(at("uView"), false, this.stage.view); gl.uniform3fv(at("uAt"), f.at); gl.uniform3f(at("uRight"), m[0] * f.r, m[4] * f.r, m[8] * f.r); gl.uniform3f(at("uUp"), m[1] * f.r, m[5] * f.r, m[9] * f.r);
+    gl.uniform3fv(at("uColor"), f.color); gl.uniform1f(at("uTurn"), f.turn); gl.uniform1f(at("uRays"), f.rays); gl.uniform1f(at("uShow"), f.show);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.bindVertexArray(null);
   }
   async load(path) {
     const raw = await unpack(path), [n, count] = new Uint32Array(raw, 0, 2);
     this.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 8, n)).replace(/\0+$/, ""));
     this.raw = new Uint8Array(raw, 8 + n + ((4 - (n % 4)) % 4), count * SIZE);
     this.count = count;
+    this.warm();
     this.build();
     return this.meta;
+  }
+  // The base in the colors the game's own light gives it.
+  warm() {
+    const raw = this.raw, view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+    for (let i = 0; i < this.count; i++) { const o = i * SIZE, to = LIT[raw.subarray(o + 36, o + 39).join()]; if (to && (to[3] || view.getFloat32(o, true) < 8)) raw.set(to.slice(0, 3), o + 36); }
   }
   // Sorts the parts: a chunk a band (and the base), then by shape, then the see-through ones.
   build() {
@@ -297,7 +316,7 @@ export class Loose {
     const gl = this.g.stage.gl;
     if (!this.lists.some((l) => l.length)) return;
     if (clear) { gl.enable(gl.BLEND); gl.depthMask(false); }
-    this.sets ||= [0, 1, 2, 3].map((k) => this.g.upload(k, new Uint8Array(SIZE), 1));
+    if (this.of !== this.g.shapes) { this.of = this.g.shapes; this.sets = [0, 1, 2, 3].map((k) => this.g.upload(k, new Uint8Array(SIZE), 1)); } // (Made again when the 3D was lost.)
     this.g.use();
     this.lists.forEach((l, k) => { if (!l.length) return; const s = this.sets[k]; gl.bindVertexArray(s.vao); gl.bindBuffer(gl.ARRAY_BUFFER, s.buffer); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(pack(l.slice(0, this.most))), gl.DYNAMIC_DRAW); gl.drawArraysInstanced(gl.TRIANGLES, 0, s.verts, Math.min(l.length, this.most)); });
     if (clear) { gl.disable(gl.BLEND); gl.depthMask(true); }
