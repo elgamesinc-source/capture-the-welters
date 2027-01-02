@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" class="no3d">
+<head>
+<meta charset="utf-8">
+<title>Your ideas for Capture the Welters</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Think up a Welter for Capture the Welters, post it, and see everybody else's ideas.">
+<meta name="theme-color" content="#0b1a4a">
+<meta property="og:title" content="Your ideas for Capture the Welters">
+<meta property="og:description" content="Think up a Welter, post it, and see everybody else's ideas.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://elgamesinc-source.github.io/capture-the-welters/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:url" content="https://elgamesinc-source.github.io/capture-the-welters/ideas.html">
+<link rel="canonical" href="https://elgamesinc-source.github.io/capture-the-welters/ideas.html">
+<link rel="icon" href="img/icon.webp">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="play.css">
+<link rel="stylesheet" href="ideas.css">
+</head>
+<body>
+<a class="skip" href="#make">Skip to the form</a>
+<nav aria-label="Main"><div class="in">
+  <a class="home" href="index.html"><img src="img/logo.webp" width="1000" height="360" alt="Capture the Welters, home"></a>
+  <a class="l keep" href="play.html">Play here</a>
+  <a class="l" href="index.html#play">How to play</a>
+  <a class="l" href="index.html#welters">Welters</a>
+  <a class="l" href="index.html#events">Events</a>
+  <a class="l keep" href="ideas.html" aria-current="page">Your ideas</a>
+  <a class="l keep" href="stats.html">Stats</a>
+  <a class="l keep" href="updates.html">Updates</a>
+  <button id="sound" class="ear" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="on" d="M16 8c2 2 2 6 0 8M18.5 5.5c4 4 4 9 0 13"/><path class="no" d="M16 9l6 6M22 9l-6 6"/></svg></button>
+  <a class="btn" href="https://www.roblox.com/games/110198467878210/Capture-the-Welters">Play</a>
+</div></nav>
+
+<main>
+<section class="band top"><div class="in"><h1>Your ideas</h1><p class="lead">Think up a Welter. Press Done and everybody can see it.</p></div></section>
+
+<section class="band make" id="make"><div class="in">
+  <form id="idea" novalidate>
+    <label for="i-name">What is it called?</label>
+    <input id="i-name" name="name" maxlength="24" autocomplete="off" autocapitalize="words" placeholder="Wafflehorn">
+    <label for="i-zone">Where does it live?</label>
+    <select id="i-zone" name="zone"></select>
+    <label for="i-text">What is it like?</label>
+    <textarea id="i-text" name="text" maxlength="240" rows="4" placeholder="A huge ram made of waffles. Syrup drips off its horns when it runs."></textarea>
+    <p class="left" id="i-left">240 letters left</p>
+    <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <p class="no" id="i-no" role="alert" hidden></p>
+    <button class="btn play" type="submit">Done</button>
+    <p class="rules">Everybody can read what you post, and we might build it in the game. We keep the idea, not who sent it. Leave out your real name, age, school, links and phone numbers.</p>
+  </form>
+  <div class="try"><h2>Your card</h2><ol class="ideas" id="preview" aria-hidden="true"></ol></div>
+</div></section>
+
+<section class="band grass all" id="all"><div class="in">
+  <div class="zone"><h2>Everybody's ideas</h2><p id="count" role="status"></p></div>
+  <ol class="ideas" id="ideas"></ol>
+  <p class="wait" id="wait">Getting the ideas.</p>
+  <button class="btn plain" id="more" type="button" hidden>Show more</button>
+</div></section>
+
+<section class="band end"><div class="in">
+  <h2>Go catch one</h2>
+  <p>The game is free, on phones, tablets, computers and consoles.</p>
+  <a class="btn" href="https://www.roblox.com/games/110198467878210/Capture-the-Welters">Play on Roblox</a>
+  <a class="btn plain" href="https://www.roblox.com/communities/65969237/Capture-the-Welters">Join the group</a>
+</div></section>
+</main>
+
+<footer class="foot" style="--c:var(--ink)"><div class="in">
+  <img src="img/logo.webp" width="1000" height="360" loading="lazy" alt="">
+  <div>
+    <nav aria-label="Footer"><a href="play.html">Play here</a><a href="index.html#play">How to play</a><a href="index.html#welters">Welters</a><a href="index.html#events">Events</a><a href="ideas.html">Your ideas</a><a href="stats.html">Stats</a><a href="updates.html">Updates</a><a href="https://www.roblox.com/communities/65969237/Capture-the-Welters">Roblox group</a></nav>
+    <p>Capture the Welters is made by elgamesinc. It is free to play, with optional items sold for Robux. This site has no accounts and asks for no information about you.</p>
+    <p>Roblox is a trademark of Roblox Corporation. This site is not made, sponsored or endorsed by Roblox Corporation.</p>
+  </div>
+</div></footer>
+<script src="zones.js"></script>
+<script src="site.js"></script>
+<script type="module" src="js/ideas.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

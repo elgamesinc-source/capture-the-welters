@@ -186,7 +186,7 @@ time{font-weight:800;color:#44527e}
 .pics img{width:100%;border-radius:12px;border:3px solid var(--ink)}
 
 @media(max-width:1000px){.cards{grid-template-columns:repeat(3,1fr)}.zones{flex-wrap:nowrap}.steps{grid-template-columns:1fr 1fr}.soon{grid-template-columns:1fr}}
-@media(max-width:1060px){nav a.l:not(.keep){display:none}}
+@media(max-width:1099px){nav a.l:not(.keep){display:none}}
 @media(max-width:900px){
 .hero{background:linear-gradient(#0179fd,#0480fd 60%)}
 .hero .words{position:relative;padding-bottom:0;text-align:center;z-index:1}
@@ -194,5 +194,7 @@ time{font-weight:800;color:#44527e}
 .hero small{margin-top:16px}
 .hero picture img{height:auto;aspect-ratio:900/860;object-position:center bottom;margin-top:-34px;-webkit-mask:linear-gradient(#0000,#000 14%);mask:linear-gradient(#0000,#000 14%)}}
 @media(max-width:760px){.next .in,.here .in,.film,.dirt .in,.news .row{grid-template-columns:1fr}.log article{grid-template-columns:1fr}.log .when{position:static}.pics{grid-template-columns:1fr 1fr}.foot .in{grid-template-columns:1fr}}
-@media(max-width:520px){.steps{grid-template-columns:1fr}.pack{grid-template-columns:1fr 1fr}.cards{grid-template-columns:1fr 1fr;gap:14px}.cards h3{font-size:18px}.cards p{font-size:15px}.soon li{grid-template-columns:1fr}.soon img{max-height:220px}.hero .btn+.btn{margin:14px 0 0}nav .home img{width:100px}nav .in{flex-wrap:wrap}nav a.l{order:2;flex:1 0 30%;text-align:center;padding:9px 4px 7px;background:#ffffff14;margin-top:2px}nav .btn{padding:9px 14px 5px;margin-left:2px}html{scroll-padding-top:120px}.bars li{grid-template-columns:92px 1fr}.tools input{flex:1 1 100%}}
+/* Two rows: the logo, the sound and Play; then the links. */
+@media(max-width:767px){nav .home{flex:0 0 calc(100% - 172px)}nav .home img{width:100px}nav .in{flex-wrap:wrap}nav a.l{order:2;flex:1 0 auto;text-align:center;font-size:15px;white-space:nowrap;padding:12px 2px 10px;background:#ffffff14;margin-top:2px}nav .btn{padding:9px 14px 5px;margin-left:2px}html{scroll-padding-top:128px}}
+@media(max-width:520px){.steps{grid-template-columns:1fr}.pack{grid-template-columns:1fr 1fr}.cards{grid-template-columns:1fr 1fr;gap:14px}.cards h3{font-size:18px}.cards p{font-size:15px}.soon li{grid-template-columns:1fr}.soon img{max-height:220px}.hero .btn+.btn{margin:14px 0 0}.bars li{grid-template-columns:92px 1fr}.tools input{flex:1 1 100%}}
 @media(prefers-reduced-motion:reduce){html.ready{scroll-behavior:auto}.btn{transition:none}}
