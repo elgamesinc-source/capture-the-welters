@@ -228,6 +228,12 @@ export class Stage {
     this.meshes.set(a, m);
     return m;
   }
+  // An animal that will not be drawn again.
+  forget(a) {
+    const m = this.meshes.get(a);
+    if (m) { this.gl.deleteVertexArray(m.vao); m.buffers.forEach((b) => this.gl.deleteBuffer(b)); this.meshes.delete(a); }
+    for (const [key, t] of this.coats) if (key.startsWith(a.id + "/")) { this.gl.deleteTexture(t); this.coats.delete(key); }
+  }
   coatFor(a, coat) {
     const key = a.id + "/" + coat;
     let t = this.coats.get(key);

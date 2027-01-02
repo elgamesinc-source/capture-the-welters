@@ -3,6 +3,7 @@
 // is what decides (the checks below only save a visitor a wait).
 import { play } from "./sound.js";
 import { say } from "./world.js";
+import { colorIn, invented } from "./made.js";
 
 const HOME = "https://script.google.com/macros/s/AKfycbwM1SQnPt4ArghKanPzUKZUDNTGL49SLLTXoytYETUORG8H7Pw5814NyZ3457qi9EWqtA/exec";
 const at = ["localhost", "127.0.0.1"].includes(location.hostname) ? "/api/ideas" : HOME;
@@ -44,10 +45,13 @@ export const shape = (idea) => {
   i.style.cssText = `background-image:url(img/zones/${String(z + 1).padStart(2, "0")}.webp);background-size:${COLUMNS * 100}% ${rows * 100}%;background-position:${(n % COLUMNS) / (COLUMNS - 1) * 100}% ${rows > 1 ? Math.floor(n / COLUMNS) / (rows - 1) * 100 : 0}%`;
   return i;
 };
+const near = new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) { near.unobserve(e.target); colorIn(e.target, e.target.own); } }, { rootMargin: "300px" });
 const el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
 const card = (idea, real) => {
-  const li = document.createElement("li");
-  li.append(shape(idea), el("b", idea.name), el("span", title(idea.zone)), el("p", idea.text));
+  const li = document.createElement("li"), black = shape(idea), own = invented(idea);
+  // An invented Welter has its own body: it is drawn when its card is near the screen.
+  if (own) { if (real) { black.own = own; near.observe(black); } else colorIn(black, own); }
+  li.append(black, el("b", idea.name), el("span", title(idea.zone)), el("p", idea.text));
   if (!real) return li;
   const by = el("div", "");
   by.className = "by";

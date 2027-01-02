@@ -1,7 +1,7 @@
 // One Welter in 3D: spin it, dress it, make it run, and see what it pays.
 import { COATS, coatOf } from "./coats.js";
 import { Boxes, Stage, loop, rgb } from "./gl.js";
-import { Actor, Bits, PARTY, animalOf, auras, light, lookOf, prop, shade } from "./world.js";
+import { Actor, Bits, PARTY, animalOf, auras, island, light, lookOf, setDown } from "./world.js";
 import { MUTATIONS, WELTERS, money, nice, payOf, save, sizeOf } from "./save.js";
 import { play } from "./sound.js";
 
@@ -85,10 +85,7 @@ const step = (by) => { const at = list.indexOf(now.name); play("tap"); show(list
 let scene = null, sceneZone = -1, dolly = 1;
 const dress = (zone) => {
   if (zone === sceneZone) return;
-  sceneZone = zone; scene = new Boxes(260);
-  const look = lookOf(zone);
-  for (let i = 0; i < 3; i++) { const s = 26 - i * 1.6; scene.push(0, -0.6 - i * 1.2, 0, s, 1.2, s, i === 0 ? look.ground : shade(i === 1 ? [0.55, 0.34, 0.18] : [0.42, 0.25, 0.13], 1), null, 0, 1, i === 0 ? 2 : 2); }
-  [[-10.5, -10.5], [10.5, -10.5]].forEach(([x, z], i) => prop(scene, look, x, 0, z, 0.8, i + 1));
+  sceneZone = zone; scene = island(zone);
 };
 const frame = (dt, t) => {
   if (!actor) return;
@@ -112,8 +109,7 @@ const frame = (dt, t) => {
   actor.step(dt);
   boxes.clear();
   // The island under it turns with it.
-  const s = Math.max(1, Math.min(2.6, girth / 20)), c = Math.cos(turn), d = Math.sin(turn);
-  for (let i = 0; i < scene.count; i++) { const o = i * 15, v = scene.data, x = v[o] * s, z = v[o + 2] * s; boxes.push(x * c + z * d, v[o + 1] * s, -x * d + z * c, v[o + 3] * s, v[o + 4] * s, v[o + 5] * s, [v[o + 9], v[o + 10], v[o + 11]], [v[o + 6], v[o + 7] + turn, v[o + 8]], v[o + 13], 1, 0); }
+  setDown(boxes, scene, turn, Math.max(1, Math.min(2.6, girth / 20)));
   stage.drawBoxes(boxes);
   actor.draw(stage);
   boxes.clear();

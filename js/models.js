@@ -7,8 +7,8 @@ export const loadPack = (name) => {
   return packs.get(name);
 };
 const read = async (name) => {
-  if (!("DecompressionStream" in window)) throw new Error("no 3D here");
-  const got = await fetch(`models/${name}.bin`);
+  if (!("DecompressionStream" in globalThis)) throw new Error("no 3D here");
+  const got = await fetch(new URL(`../models/${name}.bin`, import.meta.url));
   if (!got.ok) throw new Error(`models/${name}.bin: ${got.status}`);
   // (A server that already unpacked it would hand over the plain bytes.)
   const packed = new Uint8Array(await got.arrayBuffer());

@@ -4,13 +4,15 @@ import { inventor } from "./inventor.js";
 import { shape, title, fill } from "./ideas.js";
 import { play } from "./sound.js";
 import { calm, say } from "./world.js";
+import { able, bodyOf, spinner } from "./made.js";
 
 const $ = (id) => document.getElementById(id);
 const zone = $("v-zone"), go = $("v-go"), post = $("v-post"), card = $("v-card"), parts = [$("v-rare"), $("v-place"), $("v-text")];
 zone.append(...ZONES.map((z, i) => new Option(title(z.name), i)));
 
 const ai = inventor(ZONES);
-let made = null, turn = 0;
+let made = null, turn = 0, live = null;
+try { if (able) live = spinner($("v-who")); } catch { $("v-who").classList.remove("solid"); }
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** Puts one on the card: its name a letter at a time as the AI spells it, then the rest. */
@@ -18,7 +20,9 @@ const show = async (w, quiet) => {
   const mine = ++turn, name = $("v-name"), slow = !quiet && !calm.matches;
   made = w;
   post.textContent = "Post it";
-  $("v-who").replaceChildren(shape({ name: w.name, zone: ZONES[w.zone].name }));
+  const flat = () => { live = null; $("v-who").classList.remove("solid"); $("v-who").style.background = ""; $("v-who").replaceChildren(shape({ name: w.name, zone: ZONES[w.zone].name })); };
+  let body = null;
+  if (live) { live.mix(w.zone); body = bodyOf(w).catch(() => null); } else flat();
   parts[0].textContent = title(w.rarity); parts[0].className = w.rarity;
   parts[1].textContent = title(ZONES[w.zone].name);
   parts[2].textContent = w.text;
@@ -34,6 +38,11 @@ const show = async (w, quiet) => {
     await wait(160);
     if (mine !== turn) return;
     card.classList.remove("spelling");
+  }
+  if (body) {
+    const animal = await body;
+    if (mine !== turn) return;
+    if (animal) live.show(animal, w.zone, quiet); else flat();
   }
   if (!quiet) { play("good"); $("v-say").textContent = `${w.name}. ${title(w.rarity)}, ${title(ZONES[w.zone].name)}. ${w.text}`; }
 };

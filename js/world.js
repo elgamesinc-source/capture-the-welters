@@ -1,6 +1,6 @@
 // What the 3D parts share: each zone's colors and scenery, Welters that walk
 // about, and the effects round them.
-import { mat, rgb } from "./gl.js";
+import { Boxes, mat, rgb } from "./gl.js";
 import { loadPack, meshOf } from "./models.js";
 import { newMotion, step, topPace } from "./motion.js";
 import { WELTERS, sizeOf } from "./save.js";
@@ -48,6 +48,17 @@ export const prop = (b, look, x, y, z, s, n = 0) => {
     case "blocks": at(0, 1, 0, 2, 2, 2, one, [0, n, 0]); at(2.1, 1, 0.3, 2, 2, 2, two, [0, n + 0.3, 0]); at(1, 3, 0.1, 2, 2, 2, [1, 0.78, 0.1], [0, n + 0.8, 0]); break;
     case "cloud": at(0, 1, 0, 4.4, 1.6, 2.6, one, null, 0.35); at(0.5, 2.1, 0, 2.5, 1.3, 2, one, null, 0.35); break;
   }
+};
+// The bit of its zone a Welter stands on, and that bit put down, turned with it.
+export const island = (zone) => {
+  const look = lookOf(zone), b = new Boxes(260);
+  for (let i = 0; i < 3; i++) { const s = 26 - i * 1.6; b.push(0, -0.6 - i * 1.2, 0, s, 1.2, s, i === 0 ? look.ground : shade(i === 1 ? [0.55, 0.34, 0.18] : [0.42, 0.25, 0.13], 1), null, 0, 1, 2); }
+  [[-10.5, -10.5], [10.5, -10.5]].forEach(([x, z], i) => prop(b, look, x, 0, z, 0.8, i + 1));
+  return b;
+};
+export const setDown = (boxes, scene, turn, s) => {
+  const c = Math.cos(turn), d = Math.sin(turn), v = scene.data;
+  for (let i = 0; i < scene.count; i++) { const o = i * 15, x = v[o] * s, z = v[o + 2] * s; boxes.push(x * c + z * d, v[o + 1] * s, -x * d + z * c, v[o + 3] * s, v[o + 4] * s, v[o + 5] * s, [v[o + 9], v[o + 10], v[o + 11]], [v[o + 6], v[o + 7] + turn, v[o + 8]], v[o + 13], 1, 0); }
 };
 export const cloud = (b, x, y, z, s) => { const c = [1, 1, 1]; b.push(x, y, z, 9 * s, 2.4 * s, 5 * s, c, null, 0.7); b.push(x + 1.2 * s, y + 1.9 * s, z, 5 * s, 2 * s, 4 * s, c, null, 0.7); b.push(x - 3 * s, y + 1.1 * s, z + 0.6 * s, 3 * s, 1.8 * s, 3 * s, c, null, 0.7); };
 
