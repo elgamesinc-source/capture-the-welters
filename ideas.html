@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Your ideas for Capture the Welters</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Think up a Welter for Capture the Welters, post it, and see everybody else's ideas.">
+<meta name="description" content="Think up a Welter for Capture the Welters, or let our tiny AI invent one, and see everybody else's ideas.">
 <meta name="theme-color" content="#0b1a4a">
 <meta property="og:title" content="Your ideas for Capture the Welters">
 <meta property="og:description" content="Think up a Welter, post it, and see everybody else's ideas.">
@@ -36,7 +36,29 @@
 </div></nav>
 
 <main>
-<section class="band top"><div class="in"><h1>Your ideas</h1><p class="lead">Think up a Welter. Press Done and everybody can see it.</p></div></section>
+<section class="band top"><div class="in"><h1>Your ideas</h1><p class="lead">Think up a Welter. Press Done and everybody can see it.</p>
+  <p class="ways"><a class="btn play" href="#invent">Invent one for me</a><a class="btn" href="#make">Write my own</a></p></div></section>
+
+<section class="band invent" id="invent"><div class="in">
+  <div>
+    <h2>The Welter inventor</h2>
+    <p class="lead">A tiny AI that learned to spell from our 452 Welters. Press the button and it makes up a new one.</p>
+    <label for="v-zone">Where should it live?</label>
+    <select id="v-zone"><option value="">Anywhere</option></select>
+    <button class="btn play" id="v-go" type="button">Invent a Welter</button>
+  </div>
+  <div>
+    <article class="made" id="v-card">
+      <div class="who" id="v-who"></div>
+      <h3 id="v-name"></h3>
+      <p class="tags"><span id="v-rare"></span><span id="v-place"></span></p>
+      <p id="v-text"></p>
+    </article>
+    <p class="sr" id="v-say" role="status"></p>
+    <p class="after"><button class="btn" id="v-post" type="button">Post it</button><span>You can change it first.</span></p>
+    <details><summary>How does it work?</summary><p>It looks at the last few letters, guesses the next one, and keeps going until it has a name. It runs on this page and it can't chat. The line under the name is put together from words we wrote.</p></details>
+  </div>
+</div></section>
 
 <section class="band make" id="make"><div class="in">
   <form id="idea" novalidate>
@@ -81,6 +103,7 @@
 <script src="zones.js"></script>
 <script src="site.js"></script>
 <script type="module" src="js/ideas.js"></script>
+<script type="module" src="js/invent.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@ const HOME = "https://script.google.com/macros/s/AKfycbwM1SQnPt4ArghKanPzUKZUDNT
 const at = ["localhost", "127.0.0.1"].includes(location.hostname) ? "/api/ideas" : HOME;
 const $ = (id) => document.getElementById(id);
 const NEW = "SOMEWHERE NEW", PAGE = 24, COLUMNS = 6;
-const title = (s) => s.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+export const title = (s) => s.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 
 // Who posts and who reports, for the limits only: a random number, never a name.
 const keep = (key, make) => { try { let v = localStorage.getItem(key); if (!v && make) localStorage.setItem(key, v = make()); return v; } catch { return make ? make() : null; } };
@@ -35,7 +35,7 @@ const ago = (t) => {
   return n < 60 || word !== "day" ? `${Math.round(n)} ${word}${Math.round(n) === 1 ? "" : "s"} ago` : new Date(t).toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" });
 };
 // A black shape stands in for the Welter nobody has built yet, always the same one for the same idea.
-const shape = (idea) => {
+export const shape = (idea) => {
   let h = 7;
   for (const c of idea.name[0].toUpperCase() + idea.zone) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   let z = ZONES.findIndex((one) => one.name === idea.zone);
@@ -123,5 +123,15 @@ form.addEventListener("submit", async (e) => {
   play("shoe"); say("wow", `${back.idea.name}! Everybody can see it now.`, 6);
   $("all").scrollIntoView();
 });
+/** Puts a Welter from the inventor in the form. False if that would wipe out what the visitor wrote, unless they said so. */
+let given = "";
+export const fill = (idea, sure) => {
+  const own = name.value.trim() + text.value.trim();
+  if (own && own !== given && !sure) return false;
+  name.value = idea.name; zone.value = idea.zone; text.value = idea.text; given = idea.name + idea.text;
+  no.hidden = true; look();
+  $("make").scrollIntoView(); done.focus({ preventScroll: true });
+  return true;
+};
 look();
 load();
