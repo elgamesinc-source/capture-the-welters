@@ -2,7 +2,7 @@
 // its body needs: whose head and body, what color, and what it has. js/mixer.js
 // builds from that. No AI: lists of words, looked for one after another.
 // (A Welter from the inventor has its own, stricter line: mixer.js reads those.)
-import { TINTS } from "./mixer-words.js";
+import { TINTS, plain } from "./mixer-words.js";
 
 const table = (rows) => new Map(rows.trim().split("\n").flatMap((row) => { const [to, words] = row.split(":"); return words.trim().split(/\s+/).map((w) => [w.replace(/_/g, " "), to.trim()]); }));
 const any = (words) => [...words].sort((a, b) => b.length - a.length).map((w) => w.replace(/[-+]/g, "\\$&")).join("|");
@@ -129,21 +129,44 @@ const re = (s, f = "g") => new RegExp(s, f), WORD = re(`\\b(?:${C})\\b`);
 // An animal's word, and more than one of it.
 const kindOf = (w) => (KINDS.has(w) ? w : KINDS.has(w.replace(/e?s$/, "")) ? w.replace(/e?s$/, "") : KINDS.has(w.replace(/s$/, "")) ? w.replace(/s$/, "") : null);
 
+// What it does to others says nothing of its own body ("hates cats"): goes over the words
+// after such a verb, up to where the next thing about the Welter begins. There are no commas
+// to go by (`plain`), so that is a word like "with", or a new "a" or color once it has said whom.
+const DOES = /\b(?:eats?|eating|devours?|bites?|chomps?|loves?|likes?|hates?|chases?|hunts?|fights?|steals?|kills?|killed|scares?|beats?|collects?|drinks?|guards?|protects?|attacks?|destroys?|smashes|smash|crushes|rides?|plays?|friends with|best friend|afraid of|scared of|lives?|living|found|comes? from|hides?|sleeps?|swims?|runs?|jumps?|moves?|walks?|roars?|sounds?|smells?|acts?|turns? (?:in)?to|changes? into|lays?|needs?|wants?|catch(?:es)?|throws?|makes?|finds?|digs?|hits?|help(?:s|ed)?|enemy of|enemies)\b/g;
+const SMALL = new Set("in on at under near from to into for of by like around over inside through a an the all every any some its his her their my your other big small little tiny very really only and or people's as".split(" "));
+const doings = (s) => {
+  const w = s.replace(DOES, "@").trim().split(/\s+/), out = [];
+  for (let i = 0; i < w.length; i++) {
+    if (w[i] !== "@") { out.push(w[i]); continue; }
+    out.push(";"); let whom = "";
+    for (i++; i < w.length; i++) {
+      const one = w[i], next = w[i + 1] || "";
+      if (one === ";" || one === "@" || one === "with" || one === "has" || (["its", "his", "her"].includes(one) && whom) || (["and", "but", "that", "who", "which"].includes(one) && /^(?:it|its|has|have|is|with|a|an|looks|he|she|can)$/.test(next))) break;
+      if (whom && !SMALL.has(whom) && (one === "a" || one === "an" || (tintOf(one) && !tintOf(whom)))) break;
+      whom = one;
+    }
+    i--;
+  }
+  return ` ${out.join(" ")} `;
+};
+
 /** What they typed -> { kinds, bodies, two, look, parts, size, land }. `name` helps where their words say little. */
 export const read = (name, text) => {
   const out = { kinds: [], bodies: [], look: {}, parts: [], size: 1, land: -1 }, { look } = out, colors = [], said = [];
-  let s = ` ${text} `.toLowerCase().replace(/[’']/g, "").replace(/\bt[\s.-]*rex\b/g, "trex").replace(/\blight[ -]blue\b|\bsky[ -]blue\b/g, "skyblue").replace(/\bdark[ -](red|blue|green|purple|pink|gray|grey|brown)\b/g, (_, c) => ({ red: "maroon", blue: "navy", green: "olive", purple: "indigo" }[c] || c)).replace(/\b(?:light|bright|hot|baby|pale|neon) (?=(?:red|blue|green|purple|pink|yellow|orange|gray|grey|brown)\b)/g, "").replace(/[^a-z0-9 .,;!?&-]/g, " ").replace(/&/g, " and ").replace(/\s+/g, " ");
+// (No commas or full stops in here: a new "it has" or "he is" is where a new thing begins.)
+  let s = ` ${plain(text)} `.replace(/\bt[ -]?rex\b/g, "trex").replace(/\blight[ -]blue\b|\bsky[ -]blue\b/g, "skyblue").replace(/\bdark[ -](red|blue|green|purple|pink|gray|grey|brown)\b/g, (_, c) => ({ red: "maroon", blue: "navy", green: "olive", purple: "indigo" }[c] || c)).replace(/\b(?:light|bright|hot|baby|pale|neon) (?=(?:red|blue|green|purple|pink|yellow|orange|gray|grey|brown)\b)/g, "").replace(/[^a-z0-9 -]/g, " ").replace(/\s+/g, " ");
+  s = s.replace(/ (?=(?:it|he|she|they) [a-z])/g, " ; ");
   const whole = s;
   const take = (pattern, f) => { s = s.replace(re(pattern), (...m) => { const to = f(...m); return to === false ? m[0] : typeof to === "string" ? to : " ; "; }); };
   const wear = (word, tint = null) => { const old = out.parts.find((p) => p.word === word); if (old) { old.tint ||= tint; return; } out.parts.push({ word, tint }); };
   const use = (stuff) => { for (const [k, v] of Object.entries(STUFF[stuff])) if (!["tint", "lit", "words"].includes(k) && look[k] === undefined) look[k] = v; if (stuff === "space") look.lit = true; };
   const kin = (word, to = out.kinds) => { const k = kindOf(word); if (!k) return false; const kind = KINDS.get(k); if (!to.includes(kind)) to.push(kind); said.push(k); return true; };
   // The last color or stuff in a few words, that belongs to what comes after them.
-  const near = (words) => { const own = words.split(/\b(?:with|has|have|having|its|his|her|a|an|the|but|;|,)\b|[;,.]/).pop(), all = own.match(WORD); return all ? tintOf(all[0]) : null; };
+  const near = (words) => { const own = words.split(/\b(?:with|has|have|having|its|his|her|a|an|the|but|;|,)\b|[;,.]/).pop(), all = own.match(WORD); if (!all) return null; const one = tintOf(all.find((w) => COLORS[w]) || all[0]); return one && all.some((w) => tintOf(w)?.lit) ? { ...one, lit: true } : one; }; // ("glowing golden horns" are golden, and glow.)
 
   // How big.
   if (/\b(huge|giant|gigantic|enormous|massive|colossal|titanic|humongous|ginormous|biggest|size of|as big as|bigger than|as tall as|taller than)\b/.test(s)) out.size = 1.7; else if (/\b(big|large|tall)\b/.test(s)) out.size = 1.3; else if (/\b(tiny|small|little|mini|miniature|baby|smallest|microscopic)\b/.test(s)) out.size = 0.62;
-  s = s.replace(/\b(?:as|so) [a-z]+ as (?:a |an |the )?[a-z]+(?: [a-z]+)?|\b(?:size|height|weight) of (?:a |an |the )?[a-z]+(?: [a-z]+)?|\b[a-z]+er than (?:a |an |the |any |every |all )?[a-z]+(?: [a-z]+)?/g, " ; ");
+  s = s.replace(/\b(?:as|so) [a-z]+ as (?:a |an |the )?([a-z]+)( [a-z]+)?|\b(?:size|height|weight) of (?:a |an |the )?([a-z]+)( [a-z]+)?|\b[a-z]+er than (?:a |an |the |any |every |all )?([a-z]+)( [a-z]+)?/g, (...m) => { const two = (m[2] || m[4] || m[6] || "").trim(); return two && (kindOf(two) || tintOf(two) || two === "a" || two === "an") ? ` ; ${two}` : " ; "; });
   s = s.replace(/\b(?:no|without(?: any)?|doesnt have(?: any)?|has no) ([a-z]+)/g, (m, w) => { if (w === "legs") out.bodies.push("snake", "eel"); if (w === "eyes") look.eyeCount = 0; return " ; "; });
   // What comes out of its mouth (or its eyes).
   take(`\\b(?:breathes?|breathing|shoots?|shooting|spits?|spitting|sprays?|spraying|blows?|burps?|vomits?|sneezes?|throws?|blasts?)(?: out)? (?:[a-z-]+ ){0,2}?(fire|flames?|lava|ice|snow|snowballs?|frost|water|bubbles?|lightning|electricity|thunder|lasers?|beams?|acid|poison|venom|slime|goo|candy|rainbows?|shadows?|diamonds?|mud)(?: balls?| beams?| breath)?(?: (?:out of|from|with) (?:its |his |her |the )?([a-z]+))?\\b`, (_, what, from) => { const key = /laser|beam/.test(what) ? "laser" : BREATH[MADE.get(what) || MADE.get(what.replace(/s$/, ""))] || (/snow/.test(what) ? "ice" : "fire"); if (/^eyes?$/.test(from || "") || key === "laser") look.eyes ||= key === "laser" ? "#ff1a3a" : { fire: "#ff8a1e", ice: "#aef4ff", zap: "#fff06a", goo: "#a8f02e" }[key] || "#ffe14a"; look.float = `breath:${key}`; });
@@ -172,9 +195,16 @@ export const read = (name, text) => {
   take(`\\b(${any(Object.keys(BACK))})\\b(?= (?:growing |sticking )?(?:on|out of|from) (?:its|his|her|the) back)|\\b(rocket|rockets|jetpack|cannons?|guns?|turret|surfboard|skateboard|missiles?)\\b`, (_, a, b) => { look.back = BACK[a || b]; });
   take(`\\bwheels?(?: for| instead of| as)?(?: its| his| her)?(?: legs| feet| paws)?\\b`, () => { look.wheels = true; });
   // Horns, wings, eyes and so on, each in its own color.
-  take(`((?:[a-z-]+ ){0,5})\\b(${P})\\b(?: (?:that (?:are|is|glow|look like)|made (?:out )?of|made from|are|is|of|like)(?: made of)? (?:a |an |the )?([a-z-]+)(?: and ([a-z-]+))?)?`, (_, all, part, after, more) => {
+  take(`((?:[a-z-]+ ){0,5}?)\\b(${P})\\b(?: (?:that (?:are|is|glow|look like)|made (?:out )?of|made from|are|is|of|like)(?: made of)? (?:a |an |the )?([a-z-]+)(?: and ([a-z-]+))?)?`, (_, all, part, after, more) => {
     // Only the words that belong to it: what stands before "with" or "has" stays to be read.
-    const cut = all.match(/^(.*\b(?:with|has|have|having|its|his|her|a|an|the|but|is|it|of|plus|that|for)\b|)(.*)$/), keep = ` ${cut[1].replace(/\b(with|has|have|having|its|his|her|but|plus|for)\b/g, ";")} ; `, before = cut[2];
+    const cut = all.match(/^(.*\b(?:with|has|have|having|its|his|her|a|an|the|but|is|it|of|plus|that|for)\b|)(.*)$/), w = cut[2].split(" ").filter(Boolean);
+    // (With no comma after them, "a blue dragon golden horns" and "it is red big teeth" say two things.)
+    let own = w.reduce((n, one, i) => (kindOf(one) && (i < w.length - 1 || !/\b(?:with|has|have|having|its|his|her|of)\b/.test(all)) ? i + 1 : n), 0);
+    const tinted = (i) => !!tintOf(w[i] || "");
+    if (((own && COLORS[w[own]] && tinted(own + 1)) || /\b(?:is|are|colou?r)(?: all| mostly)?\s*$/.test(cut[1])) && tinted(own)) { own++; while (w[own] === "and" && tinted(own + 1)) own += 2; }
+    let from = w.length - 1; while (from >= own && !tinted(from)) from--; // (Its last color, the word before that, and nothing older.)
+    if (from >= own) { while (w[from - 1] === "and" && from - 2 >= own && tinted(from - 2)) from -= 2; while (from > own && tinted(from - 1) && !COLORS[w[from - 1]]) from--; if (from > own && !tinted(from - 1)) own = from - 1; }
+    const keep = ` ${cut[1].replace(/\b(with|has|have|having|its|his|her|but|plus|for)\b/g, ";")} ${w.slice(0, own).join(" ")} ; `, before = w.slice(own).map((one) => `${one} `).join("");
     const tint = (after && tintOf(after)) || near(before), had = after && !tintOf(after) && !COLORS[more] ? ` ${after}` : "";
     if (part === "legs" && !tint) return false;
     if (PARTS[part]) { if (PARTS[part] === "hooves" && !tint && !/hoo/.test(part)) return false; wear(PARTS[part], tint); }
@@ -187,10 +217,10 @@ export const read = (name, text) => {
   });
   if (/\bstriped\b/.test(s)) look.stripes ||= ["#2a2430", 7, 3]; if (/\b(spotted|polka)\b/.test(s)) look.spots ||= ["#2a2430", 6, 0.55]; if (/\b(spiky|spikey|spiked)\b/.test(s)) { look.spikes ||= "#f4ecd8"; look.back ||= "spines"; }
   // What it does to others, where it lives and what it is like say nothing of its body.
-  for (const [test, n] of LANDS) if (test.test((whole.match(/\b(?:lives?|living|found|hides?|from|sleeps?|born|stays?) (?:in|on|under|at|near|inside|from|deep in)? ?[^.,;!?]*/g) || []).join(" "))) { out.land = n; break; }
+  for (const [test, n] of LANDS) if (test.test((whole.match(/\b(?:lives?|living|found|hides?|from|sleeps?|born|stays?) (?:in|on|under|at|near|inside|from|deep in)?(?: [a-z0-9-]+){0,6}/g) || []).join(" "))) { out.land = n; break; }
   if (out.land < 0) for (const [test, n] of LANDS) if (test.test(whole)) { out.land = n; break; }
-  if (/\b(eats?|eating|devours?|bites?|biting|chomps?|munches|meat eater|carnivore|hungry)\b/.test(s) && !out.parts.some((p) => ["fangs", "teeth", "jaws", "beak"].includes(p.word))) wear("teeth");
-  s = s.replace(/\b(?:eats?|eating|devours?|bites?|chomps?|loves?|likes?|hates?|chases?|hunts?|fights?|steals?|kills?|killed|scares?|beats?|collects?|drinks?|guards?|protects?|attacks?|destroys?|smashes|smash|crushes|rides?|plays?|friends with|best friend|afraid of|scared of|lives?|living|found|comes? from|hides?|sleeps?|swims?|runs?|jumps?|moves?|walks?|roars?|sounds?|smells?|acts?|turns? (?:in)?to|changes? into|lays?|needs?|wants?|catch(?:es)?|throws?|makes?|finds?|digs?|hits?|help(?:s|ed)?|enemy of|enemies)\b[^.,;!?]*?(?= (?:and|but|with|that|who|which) (?:it |its |has|have|is|with|a |an |looks|he |she |can )| with |[.,;!?]|$)/g, " ; ");
+  if (/\b(eats?|eating|devours?|bites?|biting|chomps?|munches|meat eater|carnivore|hungry)\b/.test(whole) && !out.parts.some((p) => ["fangs", "teeth", "jaws", "beak"].includes(p.word))) wear("teeth");
+  s = doings(s);
   // Its animals, left to right. A robot or a zombie that is also an animal is that animal, dressed as one.
   const folk = new Set(); s = s.replace(re(`\\b(${A})(?:s|es)?\\b`), (m, w) => { if (KINDS.get(w) === "golem") { folk.add(w); return m; } out.beast = true; return m; });
   if (out.beast || out.kinds.length) { for (const w of folk) if (OWN[w]) said.push(w); s = s.replace(re(`\\b(${any([...KINDS.keys()].filter((w) => KINDS.get(w) === "golem" && w !== "giant"))})s?\\b`), " "); }

@@ -4,7 +4,7 @@
 // body, so an idea that was posted looks as it did when it was made.
 // What it makes is shaped like models.js's animals, so gl.js and motion.js take it.
 import { LENDS } from "./mixer-data.js";
-import { LINE, LOOKS, PALETTES, PART, TINTS, likeOf, ours } from "./mixer-words.js";
+import { LOOKS, PALETTES, PART, TINTS, likeOf, lineOf, ours, plain as words } from "./mixer-words.js";
 export { ours };
 import { read } from "./reader.js";
 
@@ -16,9 +16,15 @@ const light = (c) => (0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]) / 255;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const shaded = (c, by) => (by < 0 ? mix(c, [10, 8, 30], 0.24 * -by) : mix(c, [255, 255, 250], 0.26 * by));
 /** Numbers that come out the same for the same words. */
-const dice = (text) => {
+const sum = (text) => {
   let h = 1779033703 ^ text.length;
   for (let i = 0; i < text.length; i++) { h = Math.imul(h ^ text.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  return h;
+};
+// Welters posted while commas and capitals still counted keep the look they had.
+const KEPT = { "772764878": -841644324, "1411335773": 2095666772, "-1445879478": -1312215481, "-1571219124": 1786119954 };
+const dice = (text) => {
+  let h = sum(text); h = KEPT[h] ?? h;
   return () => { h = (h + 0x6d2b79f5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 };
 const noise = (x, y, z) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -26,8 +32,8 @@ const noise = (x, y, z) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 6682
 // ---------------------------------------------------------------- the plan
 /** Which Welters to take from, worked out from the words alone: { zones } are the packs it needs. */
 export const planOf = (zone, text, name = "") => {
-  if (name) { name = name.trim().toLowerCase(); text = text.trim().replace(/\s+/g, " "); }
-  const first = text.replace("T. rex", "T rex").split(/\.\s/)[0], own = name && !ours(text) ? read(name, text) : null, said = own ? [] : LINE.exec(first) || [], chance = dice(own ? `${name}/${text}` : `${zone}/${first}`);
+  const line = lineOf(text); text = words(text); if (name) name = words(name) || "welter";
+  const own = name && !line ? read(name, text) : null, said = line ? [line.first, line.size, line.animal, line.look] : [], first = line ? line.first : text, chance = dice(own ? `${name}/${text}` : `${zone}/${first}`);
   // (Somewhere new: the area its words sound like, or any.)
   if (zone < 0) zone = own && own.land >= 0 ? own.land : Math.floor(chance() * PALETTES.length);
   const pick = (list) => list[Math.floor(chance() * list.length)];

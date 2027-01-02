@@ -2,16 +2,15 @@
 // that spins on the inventor's card, and the small pictures on the ideas. mixer.js
 // makes them; land.js puts one on the whole screen.
 import { Boxes, Stage, loop, rgb } from "./gl.js";
-import { PALETTES, ours } from "./mixer-words.js";
+import { PALETTES, lineOf, plain } from "./mixer-words.js";
 import { Actor, Bits, auras, calm, island, light, lookOf, setDown } from "./world.js";
 
 export const able = (() => { try { return "DecompressionStream" in window && !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } })();
 
 // ------------------------------------------------------------ making one
-const first = (text) => text.replace("T. rex", "T rex").split(/\.\s/)[0];
 /** What a body is made from: an idea's area (-1: somewhere new), its name and all its words.
- * A line of the inventor's counts only up to its first full stop: the rest is habits. */
-export const madeFrom = ({ name, zone, text }) => { const z = typeof zone === "number" ? zone : ZONES.findIndex((one) => one.name === zone); return ours(text) ? { zone: z, text: first(text) + ". ", name: "" } : { zone: z, text: text.trim().replace(/\s+/g, " "), name: name.trim() }; };
+ * A line of the inventor's counts only up to where its habits begin. */
+export const madeFrom = ({ name, zone, text }) => { const z = typeof zone === "number" ? zone : ZONES.findIndex((one) => one.name === zone); const line = lineOf(text); return line ? { zone: z, text: line.first, name: "" } : { zone: z, text: plain(text), name: plain(name) || "welter" }; };
 
 const made = new Map(), asked = new Map();
 let helper, number = 0;

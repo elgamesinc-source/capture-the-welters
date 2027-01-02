@@ -156,8 +156,31 @@ export const LOOKS = {
 };
 
 // ------------------------------------------------- the inventor's own lines
-export const LINE = /^An? (\S+) (.+?) ((?:with|covered|made|that|wrapped|painted|dripping) .+)$/;
 export const PART = /^with (?:an? )?(\S+) (horns|fangs|claws|tusks|wings|jaws|teeth|scales|hooves|shell|mane|beak|tail)$/;
 export const likeOf = (animal = "") => LIKE[animal] || LIKE[animal.replace(/^robot /, "")];
+/** What somebody typed, with only its words left: periods, commas and capital
+ * letters never change a Welter (owner). Everything that looks at a visitor's
+ * words looks at these. */
+export const plain = (text) => text.toLowerCase().replace(/['’‘`´]/g, "").replace(/\b(?:[a-z]\.){2,}/g, (m) => m.replace(/\./g, "") + " ").replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/&/g, " and ")
+  .replace(/([^\s\p{P}])-(?=[^\s\p{P}])/gu, "$1\u0001").replace(/\p{P}/gu, " ").replace(/\u0001/g, "-").replace(/\s+/g, " ").trim();
+// The inventor's own line in those words, or null: { first, size, animal, look }, as it wrote them.
+// What comes after it is a habit ("It naps."), unless it says more about the body.
+const LOOK = new Map(Object.keys(LOOKS).map((k) => [plain(k), k])), BEAST = new Map(Object.keys(LIKE).map((k) => [plain(k), k]));
+const BODY = `(?:horns?|fangs?|claws?|tusks?|wings?|jaws?|teeth|scales|hooves|shell|mane|beak|tails?|eyes?|heads?|legs?|spots|stripes|spikes|fur|hat|crown|${Object.keys(TINTS).filter((k) => /^[a-z]+$/.test(k)).join("|")})\\b`, MORE = new RegExp(`\\b(?:has|have|got|with|is|are|wears|grows)(?: (?!its\\b|his\\b|her\\b)\\S+){0,3}? ${BODY}`), SOME = new RegExp(`^(?:and|but|or|that|who|which|half|part)\\b|\\b${BODY}`);
+export const lineOf = (text) => {
+  const said = /^(an?) (\S+) (.+)$/.exec(plain(text)); if (!said) return null;
+  const w = said[3].split(" ");
+  for (let i = 1; i < w.length; i++) {
+    if (!/^(?:with|covered|made|that|wrapped|painted|dripping)$/.test(w[i])) continue;
+    const beast = w.slice(0, i).join(" "), robot = beast.startsWith("robot ") && !BEAST.has(beast), own = BEAST.get(robot ? beast.slice(6) : beast); if (!own) continue;
+    for (let n = w.length; n > i; n--) {
+      const some = w.slice(i, n).join(" "), rest = w.slice(n).join(" "), look = LOOK.get(some) || (PART.test(some) ? some : null);
+      if (!look || (/^its? /.test(rest) ? MORE : SOME).test(rest)) continue;
+      const animal = (robot ? "robot " : "") + own;
+      return { first: `${said[1] === "an" ? "An" : "A"} ${said[2]} ${animal} ${look}`, size: said[2], animal, look };
+    }
+  }
+  return null;
+};
 /** Is it a line the inventor wrote? Anybody else's words go through reader.js. */
-export const ours = (text) => { const said = LINE.exec(text.replace("T. rex", "T rex").split(/\.\s/)[0]); return !!said && !!likeOf(said[2]) && (!!LOOKS[said[3]] || PART.test(said[3])); };
+export const ours = (text) => !!lineOf(text);
