@@ -46,6 +46,10 @@ const show = async (w, quiet) => {
   }
   if (!quiet) { play("good"); $("v-say").textContent = `${w.name}. ${title(w.rarity)}, ${title(ZONES[w.zone].name)}. ${w.text}`; }
 };
+// The same one on the whole screen, in its area.
+const big = $("v-big");
+big.hidden = !live;
+big.onclick = async () => { const w = made; play("tap"); try { await (await import("./land.js")).present({ idea: w, place: title(ZONES[w.zone].name), zone: w.zone, body: bodyOf(w).catch(() => null), sent: Promise.resolve(""), go: "Close" }); } catch { /* it still spins on its card */ } };
 const invent = (quiet) => show(ai.invent(zone.value === "" ? null : Number(zone.value)), quiet);
 
 go.onclick = () => { invent(); card.scrollIntoView({ block: "nearest" }); };

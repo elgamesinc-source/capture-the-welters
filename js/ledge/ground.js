@@ -24,29 +24,36 @@ void main(){
   vWorld = w; vNormal = n; vColor = iColor; vMore = iMore.yzx*255.; gl_Position = uView*vec4(w,1.);
 }`;
 // Flat light like the ledge's: a top is bright, a side a little less, no sun.
+// (uGain: how much brighter Roblox shows a color than it is set.)
 const FS = `${HEAD}
 in vec3 vWorld, vNormal; in vec4 vColor; flat in vec3 vMore; out vec4 o;
 uniform vec3 uFogColor, uEye, uLight; uniform vec2 uFog; uniform float uFade;
 void main(){
   vec3 n = normalize(vNormal), a = abs(n); vec3 col = vColor.rgb; float studs = vMore.x, glow = vMore.y > 100. ? 1. : 0.;
-  float face = a.y > .6 ? (n.y > 0. ? 1. : .62) : mix(.8, .9, a.x/(a.x+a.z+.001));
+  float face = a.y > .6 ? (n.y > 0. ? 1.34 : .74) : mix(1.02, 1.14, a.x/(a.x+a.z+.001));
   if(studs > .5 && vMore.z < .5){
     vec2 p = a.y > .6 ? vWorld.xz : a.x > a.z ? vWorld.zy : vWorld.xy;
-    if(studs > 1.5){ vec2 c = floor(p/8.); col *= mod(c.x+c.y,2.) < .5 ? 1.05 : .93; }
+    if(studs > 1.5){ vec2 c = floor(p/8.); col *= mod(c.x+c.y,2.) < .5 ? 1.05 : .925; }
     vec2 f = fract(p/2.)-.5; float fw = max(length(dFdx(p)),length(dFdy(p)))*.5, k = clamp(1.3-fw*3.2,0.,1.);
     if(k > 0.){ vec2 b = abs(f); float d = length(max(b-.13,0.))-.15, w = max(fw,.02); float on = smoothstep(w,-w,d), rim = on*smoothstep(-.07-w,-.02,d);
-      vec2 l = normalize(f+1e-4); col *= 1.+k*(on*.05 + rim*.2*dot(l,vec2(-.6,a.y>.6?-.75:.75))); float sh = smoothstep(.1,-.02,length(max(abs(f-vec2(.05,a.y>.6?.06:-.06))-.13,0.))-.15)*(1.-on); col *= 1.-k*.16*sh; }
+      vec2 l = normalize(f+1e-4); col *= 1.+k*(on*.045 + rim*.24*dot(l,vec2(-.6,a.y>.6?-.75:.75))); float sh = smoothstep(.1,-.02,length(max(abs(f-vec2(.05,a.y>.6?.06:-.06))-.13,0.))-.15)*(1.-on); col *= 1.-k*.16*sh; }
   }
-  col = mix(col*face*uLight, col*1.08, glow);
+  col = mix(col*face*uLight, col*1.12, glow);
+  // (Brighter without washing out: what goes past white keeps its color.)
+  float most = max(col.r,max(col.g,col.b)); if(most > 1.) col = mix(col/most, min(col,1.), .45);
+  col = clamp(mix(vec3(dot(col,vec3(.3,.59,.11))), col, 1.1), 0., 1.);
   float g = clamp((distance(vWorld,uEye)-uFog.x)/(uFog.y-uFog.x),0.,1.); g = g*g*(3.-2.*g);
   col = mix(col,uFogColor,g); float al = vColor.a*uFade*(vColor.a<.99?1.-g:1.);
   o = vec4(col*al,al);
 }`;
 const SKY_VS = `${HEAD}out vec2 v; void main(){ vec2 p = vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); v = p; gl_Position = vec4(p,.99999,1.); }`;
-const SKY_FS = `${HEAD}in vec2 v; out vec4 o; uniform vec3 uTop, uLow, uRight, uUp, uWay; uniform vec2 uHalf; uniform float uStars, uTime;
+const SKY_FS = `${HEAD}in vec2 v; out vec4 o; uniform vec3 uTop, uLow, uRight, uUp, uWay; uniform vec2 uHalf; uniform float uStars, uTime, uCloud;
 float h(vec3 p){ return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.5); }
+float h2(vec3 p){ return h(p); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); vec3 q = vec3(i,3.); return mix(mix(h2(q),h2(q+vec3(1,0,0)),f.x),mix(h2(q+vec3(0,1,0)),h2(q+vec3(1,1,0)),f.x),f.y); }
 void main(){ vec3 d = normalize(uWay+uRight*v.x*uHalf.x+uUp*v.y*uHalf.y); float t = clamp(d.y*1.7+.02,0.,1.); vec3 c = mix(uLow,uTop,pow(t,.7));
   if(uStars>0.){ vec3 p = d*90.; vec3 i = floor(p); float s = h(i); vec3 f = fract(p)-.5; if(s>.985) c += uStars*smoothstep(.34,.05,length(f))*(.6+.4*sin(uTime*2.+s*900.)); }
+  if(uCloud > 0. && d.y > .015){ vec2 p = d.xz/(d.y+.16)*1.25 + uTime*.006; float f = n2(p)*.55 + n2(p*2.1+7.)*.28 + n2(p*4.3+3.)*.17; float k = smoothstep(.52,.78,f)*smoothstep(.015,.16,d.y)*uCloud; c = mix(c, mix(vec3(.86,.93,1.),vec3(1.),smoothstep(.55,.8,f)), k*.85); }
   o = vec4(c,1.); }`;
 const SIGN_VS = `${HEAD}layout(location=0) in vec3 aPos; layout(location=1) in vec2 aUv; uniform mat4 uView; out vec2 v; out vec3 w; void main(){ v = aUv; w = aPos; gl_Position = uView*vec4(aPos,1.); }`;
 const SIGN_FS = `${HEAD}precision highp sampler2D; in vec2 v; in vec3 w; out vec4 o; uniform sampler2D uTex; uniform vec3 uFogColor, uEye; uniform vec2 uFog; void main(){ vec4 t = texture(uTex,v); if(t.a<.02) discard; float g = clamp((distance(w,uEye)-uFog.x)/(uFog.y-uFog.x),0.,1.); o = vec4(mix(t.rgb,uFogColor*t.a,g*g),t.a); }`;
@@ -172,19 +179,21 @@ export class Ground {
     if (clear) { gl.disable(gl.BLEND); gl.depthMask(true); }
     gl.bindVertexArray(null);
   }
-  drawSky(top, low, fov, stars = 0, now = 0) {
+  drawSky(top, low, fov, stars = 0, now = 0, cloud = 0) {
     const gl = this.stage.gl, { p, at } = this.sky, e = this.stage.look, half = Math.tan((fov * Math.PI) / 360);
     gl.useProgram(p); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
-    gl.uniform3fv(at.uTop, top); gl.uniform3fv(at.uLow, low); gl.uniform3fv(at.uRight, [e[0], e[4], e[8]]); gl.uniform3fv(at.uUp, [e[1], e[5], e[9]]); gl.uniform3fv(at.uWay, [-e[2], -e[6], -e[10]]); gl.uniform2f(at.uHalf, half * this.stage.aspect, half); gl.uniform1f(at.uStars, stars); gl.uniform1f(at.uTime, now % 1000);
+    gl.uniform3fv(at.uTop, top); gl.uniform3fv(at.uLow, low); gl.uniform3fv(at.uRight, [e[0], e[4], e[8]]); gl.uniform3fv(at.uUp, [e[1], e[5], e[9]]); gl.uniform3fv(at.uWay, [-e[2], -e[6], -e[10]]); gl.uniform2f(at.uHalf, half * this.stage.aspect, half); gl.uniform1f(at.uStars, stars); gl.uniform1f(at.uTime, now % 1000); gl.uniform1f(at.uCloud, cloud);
     gl.bindVertexArray(this.none); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
     gl.depthMask(true); gl.depthFunc(gl.LESS);
   }
   // ------------------------------------------------------------ signs
   // A flat sheet of words (or a picture) in the world. `lines`: [{ text, color, size (of the height), y }].
-  setSign(key, { at, n, up, w, h, lines, face, pad = 0.05, gone = false }) {
-    const old = this.signs.get(key), code = JSON.stringify([at, n, w, h, lines, face && face.src, gone]);
+  // `turns`: it always faces the view, and is kept to a readable size from far away.
+  setSign(key, { at, n, up, w, h, lines, face, pad = 0.05, gone = false, turns = false, far = 0 }) {
+    const old = this.signs.get(key), code = JSON.stringify([turns ? 0 : at, n, w, h, lines, face && face.src, gone]);
+    if (turns && old && old.code === code) { old.at = at; return; }
     if (old && old.code === code) return;
-    this.signs.set(key, { ...old, at, n, up: up || [0, 1, 0], w, h, lines, face, pad, gone, code, fresh: true });
+    this.signs.set(key, { ...old, at, up: up || [0, 1, 0], n: n || [1, 0, 0], w, h, lines, face, pad, gone, turns, far, code, fresh: true });
   }
   paint(s) {
     const gl = this.stage.gl, c = this.canvas, k = Math.min(512 / Math.max(s.w, s.h), 64), W = Math.max(32, Math.round(s.w * k)), H = Math.max(16, Math.round(s.h * k));
@@ -207,18 +216,20 @@ export class Ground {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     if (!s.buffer) s.buffer = gl.createBuffer();
+    s.fresh = false;
+    if (s.turns) return;
     const n = s.n, u = s.up, r = [u[1] * n[2] - u[2] * n[1], u[2] * n[0] - u[0] * n[2], u[0] * n[1] - u[1] * n[0]], P = (x, y, a, b) => [0, 1, 2].map((i) => s.at[i] + n[i] * 0.06 + r[i] * x * s.w / 2 + u[i] * y * s.h / 2).concat([a, b]);
     gl.bindBuffer(gl.ARRAY_BUFFER, s.buffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([P(-1, -1, 0, 1), P(1, -1, 1, 1), P(1, 1, 1, 0), P(-1, -1, 0, 1), P(1, 1, 1, 0), P(-1, 1, 0, 0)].flat()), gl.STATIC_DRAW);
-    s.fresh = false;
   }
   drawSigns(far = 260, noGates = false) {
     const gl = this.stage.gl, { p, at } = this.sign, eye = this.stage.eye;
     let made = 0;
-    const show = [...this.signs.values()].filter((s) => !s.gone && !(noGates && s.at[0] < -71 && s.at[0] > -75) && Math.hypot(s.at[0] - eye[0], s.at[1] - eye[1], s.at[2] - eye[2]) < far && (eye[0] - s.at[0]) * s.n[0] + (eye[1] - s.at[1]) * s.n[1] + (eye[2] - s.at[2]) * s.n[2] > 0);
+    const show = [...this.signs.values()].filter((s) => !s.gone && !s.hide && !(noGates && s.at[0] < -71 && s.at[0] > -75) && Math.hypot(s.at[0] - eye[0], s.at[1] - eye[1], s.at[2] - eye[2]) < (s.far || far) && (s.turns || (eye[0] - s.at[0]) * s.n[0] + (eye[1] - s.at[1]) * s.n[1] + (eye[2] - s.at[2]) * s.n[2] > 0));
+    const e = this.stage.look, R3 = [e[0], e[4], e[8]], U3 = [e[1], e[5], e[9]];
     for (const s of show) if ((s.fresh || !s.tex) && made < 4) { this.paint(s); made++; }
     gl.useProgram(p); gl.uniformMatrix4fv(at.uView, false, this.stage.view); gl.uniform3fv(at.uEye, eye); gl.uniform3fv(at.uFogColor, this.fogColor); gl.uniform2fv(at.uFog, this.fog); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(at.uTex, 0);
     gl.bindVertexArray(this.signVao ||= gl.createVertexArray()); gl.enable(gl.BLEND); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -4);
-    for (const s of show) if (s.tex) { gl.bindBuffer(gl.ARRAY_BUFFER, s.buffer); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+    for (const s of show) if (s.tex) { gl.bindBuffer(gl.ARRAY_BUFFER, s.buffer); if (s.turns) { const P = (x, y, a, b) => [0, 1, 2].map((i) => s.at[i] + R3[i] * x * s.w / 2 + U3[i] * y * s.h / 2).concat([a, b]); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([P(-1, -1, 0, 1), P(1, -1, 1, 1), P(1, 1, 1, 0), P(-1, -1, 0, 1), P(1, 1, 1, 0), P(-1, 1, 0, 0)].flat()), gl.DYNAMIC_DRAW); } gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.drawArrays(gl.TRIANGLES, 0, 6); }
     gl.disable(gl.BLEND); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindVertexArray(null);
   }
 }
@@ -282,11 +293,14 @@ export class Loose {
   constructor(ground, most = 400) { this.g = ground; this.most = most; this.lists = [[], [], [], []]; }
   clear() { this.lists.forEach((l) => { l.length = 0; }); }
   push(p) { this.lists[p.kind || 0].push(p); }
-  draw() {
+  draw(clear = false) {
     const gl = this.g.stage.gl;
+    if (!this.lists.some((l) => l.length)) return;
+    if (clear) { gl.enable(gl.BLEND); gl.depthMask(false); }
     this.sets ||= [0, 1, 2, 3].map((k) => this.g.upload(k, new Uint8Array(SIZE), 1));
     this.g.use();
     this.lists.forEach((l, k) => { if (!l.length) return; const s = this.sets[k]; gl.bindVertexArray(s.vao); gl.bindBuffer(gl.ARRAY_BUFFER, s.buffer); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(pack(l.slice(0, this.most))), gl.DYNAMIC_DRAW); gl.drawArraysInstanced(gl.TRIANGLES, 0, s.verts, Math.min(l.length, this.most)); });
+    if (clear) { gl.disable(gl.BLEND); gl.depthMask(true); }
     gl.bindVertexArray(null);
   }
 }

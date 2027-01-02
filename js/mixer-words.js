@@ -154,3 +154,10 @@ export const LOOKS = {
   "with a tail like a comet": { tailGlow: "#8af0ff" },
   "that is darker than space": { pal: ["#2a2344", "#1c1830", "#3e3466", "#b854ff"], eyes: "#e08aff" },
 };
+
+// ------------------------------------------------- the inventor's own lines
+export const LINE = /^An? (\S+) (.+?) ((?:with|covered|made|that|wrapped|painted|dripping) .+)$/;
+export const PART = /^with (?:an? )?(\S+) (horns|fangs|claws|tusks|wings|jaws|teeth|scales|hooves|shell|mane|beak|tail)$/;
+export const likeOf = (animal = "") => LIKE[animal] || LIKE[animal.replace(/^robot /, "")];
+/** Is it a line the inventor wrote? Anybody else's words go through reader.js. */
+export const ours = (text) => { const said = LINE.exec(text.replace("T. rex", "T rex").split(/\.\s/)[0]); return !!said && !!likeOf(said[2]) && (!!LOOKS[said[3]] || PART.test(said[3])); };

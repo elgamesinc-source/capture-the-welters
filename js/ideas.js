@@ -3,7 +3,7 @@
 // is what decides (the checks below only save a visitor a wait).
 import { play } from "./sound.js";
 import { say } from "./world.js";
-import { colorIn, invented } from "./made.js";
+import { able, bodyOf, colorIn } from "./made.js";
 
 const HOME = "https://script.google.com/macros/s/AKfycbwM1SQnPt4ArghKanPzUKZUDNTGL49SLLTXoytYETUORG8H7Pw5814NyZ3457qi9EWqtA/exec";
 const at = ["localhost", "127.0.0.1"].includes(location.hostname) ? "/api/ideas" : HOME;
@@ -35,7 +35,7 @@ const ago = (t) => {
   const [n, word] = s < 5400 ? [s / 60, "minute"] : s < 129600 ? [s / 3600, "hour"] : [s / 86400, "day"];
   return n < 60 || word !== "day" ? `${Math.round(n)} ${word}${Math.round(n) === 1 ? "" : "s"} ago` : new Date(t).toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" });
 };
-// A black shape stands in for the Welter nobody has built yet, always the same one for the same idea.
+// A black shape stands in for a Welter until its own body is made (or where a browser can't do 3D).
 export const shape = (idea) => {
   let h = 7;
   for (const c of idea.name[0].toUpperCase() + idea.zone) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -46,12 +46,15 @@ export const shape = (idea) => {
   return i;
 };
 const near = new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) { near.unobserve(e.target); colorIn(e.target, e.target.own); } }, { rootMargin: "300px" });
+/** A Welter on the whole screen, in its area. `sent`: see land.js. -> what was pressed. */
+const show = async (idea, more) => (await import("./land.js")).present({ idea, place: title(idea.zone), zone: ZONES.findIndex((z) => z.name === idea.zone), body: bodyOf(idea).catch(() => null), sent: Promise.resolve(""), go: "Close", ...more });
 const el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
 const card = (idea, real) => {
-  const li = document.createElement("li"), black = shape(idea), own = invented(idea);
-  // An invented Welter has its own body: it is drawn when its card is near the screen.
-  if (own) { if (real) { black.own = own; near.observe(black); } else colorIn(black, own); }
-  li.append(black, el("b", idea.name), el("span", title(idea.zone)), el("p", idea.text));
+  const li = document.createElement("li"), black = shape(idea);
+  let face = black;
+  // Every Welter has its own body: it is drawn when its card is near the screen, and a press shows it big.
+  if (real && able) { black.own = idea; near.observe(black); face = el("button", ""); face.type = "button"; face.className = "see"; face.setAttribute("aria-label", `See ${idea.name} big`); face.append(black); face.onclick = () => { play("tap"); show(idea).catch(() => {}); }; }
+  li.append(face, el("b", idea.name), el("span", title(idea.zone)), el("p", idea.text));
   if (!real) return li;
   const by = el("div", "");
   by.className = "by";
@@ -100,9 +103,14 @@ const form = $("idea"), name = $("i-name"), zone = $("i-zone"), text = $("i-text
 zone.append(...[...ZONES.map((z) => z.name), NEW].map((z) => { const o = el("option", title(z)); o.value = z; return o; }));
 const opened = Date.now();
 const now = () => ({ name: name.value.trim(), zone: zone.value, text: text.value.trim() });
+let mixing = 0;
 const look = () => {
-  const i = now();
-  $("preview").replaceChildren(card({ name: i.name || name.placeholder, zone: i.zone, text: i.text || text.placeholder }));
+  const i = now(), idea = { name: i.name || name.placeholder, zone: i.zone, text: i.text || text.placeholder }, li = card(idea), old = $("preview").querySelector("i");
+  // Their card keeps the body it has until the one for the new words is made.
+  if (old?.className === "own") { const face = li.querySelector("i"); face.className = "own"; face.style.cssText = old.style.cssText; }
+  $("preview").replaceChildren(li);
+  clearTimeout(mixing);
+  if (able) mixing = setTimeout(() => colorIn(li.querySelector("i"), idea), old ? 650 : 0);
   const left = text.maxLength - text.value.length;
   $("i-left").textContent = `${left} letter${left === 1 ? "" : "s"} left`;
 };
@@ -115,16 +123,20 @@ form.addEventListener("submit", async (e) => {
   if (ZONES.some((z) => z.list.some((w) => w[0] === i.name.toUpperCase()))) return refuse(`${title(i.name)} is already in the game. Pick a new name.`, name);
   if (i.text.length < 8) return refuse("Say a little more about it.", text);
   no.hidden = true; done.disabled = true; done.textContent = "Sending";
-  let back;
-  try { back = await ask({ ...i, website: form.website.value, took: Date.now() - opened }); } catch { back = { no: "That didn't send. Your words are still here, so press Done again." }; }
+  const posting = ask({ ...i, website: form.website.value, took: Date.now() - opened }).catch(() => ({ no: "That didn't send. Your words are still here, so press Done again." }));
+  // It is put together on the whole screen while it is sent, in the area they chose.
+  const shown = able ? show(i, { sent: posting.then((b) => (b.no ? null : b.wait ? "We read ideas like this one ourselves before they show." : "Everybody can see it now!")), go: "See everybody's ideas", again: "Make another" }).catch(() => "no") : null;
+  const back = await posting;
   done.disabled = false; done.textContent = "Done";
   if (back.no) return refuse(back.no, back.field === "name" ? name : back.field === "text" ? text : null);
   name.value = text.value = ""; look();
-  if (back.wait) return say("cool", "Thanks! We read ideas like this one ourselves before they show.", 8);
+  if (back.wait) { const left = shown ? await shown : "no"; if (left === "again") { $("make").scrollIntoView(); name.focus({ preventScroll: true }); } else if (left === "no") say("cool", "Thanks! We read ideas like this one ourselves before they show.", 8); return; }
   mine.add(back.idea.id); note("welters-ideas-mine", mine);
   ideas = [back.idea, ...ideas.filter((o) => o.id !== back.idea.id)];
   $("wait").hidden = true; draw(back.idea.id);
-  play("shoe"); say("wow", `${back.idea.name}! Everybody can see it now.`, 6);
+  const pressed = shown ? await shown : "no";
+  if (pressed === "again") { $("make").scrollIntoView(); name.focus({ preventScroll: true }); return; }
+  if (pressed === "no") { play("shoe"); say("wow", `${back.idea.name}! Everybody can see it now.`, 6); }
   $("all").scrollIntoView();
 });
 /** Puts a Welter from the inventor in the form. False if that would wipe out what the visitor wrote, unless they said so. */

@@ -4,7 +4,9 @@
 // body, so an idea that was posted looks as it did when it was made.
 // What it makes is shaped like models.js's animals, so gl.js and motion.js take it.
 import { LENDS } from "./mixer-data.js";
-import { LIKE, PALETTES, TINTS, LOOKS } from "./mixer-words.js";
+import { LINE, LOOKS, PALETTES, PART, TINTS, likeOf, ours } from "./mixer-words.js";
+export { ours };
+import { read } from "./reader.js";
 
 const MAIN = 0, SECOND = 1, THIRD = 2, BELLY = 3, WHITE = 4, ACCENT = 5, FOOT = 6, SKIN = 7, DARK = 8, EYE = 9;
 const [TWO, HORNS, TUSKS, WINGS, MANE, TAIL] = [1, 2, 4, 8, 16, 32];
@@ -22,29 +24,41 @@ const dice = (text) => {
 const noise = (x, y, z) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 // ---------------------------------------------------------------- the plan
-const LINE = /^An? (\S+) (.+?) ((?:with|covered|made|that|wrapped|painted|dripping) .+)$/;
-const PART = /^with (?:an? )?(\S+) (horns|fangs|claws|tusks|wings|jaws|teeth|scales|hooves|shell|mane|beak|tail)$/;
 /** Which Welters to take from, worked out from the words alone: { zones } are the packs it needs. */
-export const planOf = (zone, text) => {
-  const first = text.replace("T. rex", "T rex").split(/\.\s/)[0], said = LINE.exec(first) || [], chance = dice(`${zone}/${first}`);
+export const planOf = (zone, text, name = "") => {
+  if (name) { name = name.trim().toLowerCase(); text = text.trim().replace(/\s+/g, " "); }
+  const first = text.replace("T. rex", "T rex").split(/\.\s/)[0], own = name && !ours(text) ? read(name, text) : null, said = own ? [] : LINE.exec(first) || [], chance = dice(own ? `${name}/${text}` : `${zone}/${first}`);
+  // (Somewhere new: the area its words sound like, or any.)
+  if (zone < 0) zone = own && own.land >= 0 ? own.land : Math.floor(chance() * PALETTES.length);
   const pick = (list) => list[Math.floor(chance() * list.length)];
-  const like = LIKE[said[2]] || {}, look = { ...like.look, ...LOOKS[said[3]] }, part = LOOKS[said[3]] ? null : PART.exec(said[3] || "");
-  const word = part && part[2], tint = part && (TINTS[part[1]] || { color: "#f0e8d0" });
+  const like = own ? { kinds: own.kinds.length ? own.kinds : own.bodies, two: own.two, body: own.kinds.length > 0 && !own.bodies.length } : likeOf(said[2]) || {}, look = own ? { ...own.look } : { ...like.look, ...LOOKS[said[3]] }, part = LOOKS[said[3]] ? null : PART.exec(said[3] || "");
+  // What it has: horns, wings and the like, each in its own color.
+  const parts = own ? own.parts.map((p) => ({ word: p.word, tint: p.tint || (["wings", "tail", "mane", "hooves", "shell"].includes(p.word) ? null : { color: "#f4ecd8" }) })) : part ? [{ word: part[2], tint: TINTS[part[1]] || { color: "#f0e8d0" } }] : [];
+  const has = (w) => parts.some((p) => p.word === w), word = part && part[2];
   const all = LENDS.flatMap((row, z) => row.map(([kind, w, h, has], n) => ({ z, n, kind, w, h, has })));
   const near = (list, least = 2) => { const own = list.filter((a) => a.z === zone); return own.length >= least ? own : list; };
   const LOW = new Set(["crab", "turtle", "spider", "octopus", "scorpion", "centipede", "beetle", "ray", "seal", "lobster", "hedgehog", "stegosaurus"]);
   const here = all.filter((a) => a.z === zone), plain = here.filter((a) => !LOW.has(a.kind));
-  const backed = look.back || look.body, bodies = (look.body || (word === "shell" ? "turtle beetle" : "")).split(" ").filter(Boolean);
+  const backed = look.back || look.body, bodies = own ? own.bodies : (look.body || (word === "shell" ? "turtle beetle" : "")).split(" ").filter(Boolean);
   const kin = all.filter((a) => (like.kinds || []).includes(a.kind)), sort = (to, list) => list.map((a) => ({ a, far: Math.abs(Math.log(a.w / to.w)) + Math.abs(Math.log(a.h / to.h)) + chance() * 0.45 })).sort((p, q) => p.far - q.far).map((p) => p.a);
   const birds = all.filter((a) => ["hawk", "rooster", "owl", "heron", "parrot"].includes(a.kind));
   let tries;
   if (bodies.length || (like.body && kin.length)) {
-    if (word === "beak") kin.splice(0, kin.length, ...near(kin, 1).slice(0, 3));
+    if (word === "beak" && !own) kin.splice(0, kin.length, ...near(kin, 1).slice(0, 3));
     // Its body says what it is.
     const from = bodies.length ? near(all.filter((a) => bodies.includes(a.kind))) : near(kin), body = pick(from);
     const heads = bodies.length && kin.length && !like.body ? near(kin, 1) : kin.filter((a) => a !== body && a.z === body.z).concat(here);
     tries = sort(body, (word === "beak" ? near(birds) : heads).filter((a) => a !== body)).slice(0, 7).map((head) => ({ body, head }));
     tries.push(...sort(body, here.filter((a) => a !== body)).slice(0, 4).map((head) => ({ body, head })));
+    if (own) {
+      // Somebody's own animal: a head of that animal on a body of that animal, or of the two they named.
+      const list = bodies.length ? kin.length ? kin : from : kin;
+      tries = sort(body, list.filter((a) => a !== body)).slice(0, 9).map((head) => ({ body, head }));
+      if (!bodies.length || !kin.length) tries.push({ body, head: body });
+      else tries.push(...from.filter((a) => a !== body).slice(0, 5).flatMap((b) => sort(b, list).slice(0, 3).map((head) => ({ body: b, head }))));
+      // (Nothing to put that head on: a body from its zone.)
+      const spare = list[0] || from[0]; tries.push(...sort(spare, plain.filter((a) => a !== spare)).slice(0, 5).map((b) => ({ body: b, head: spare })), { body: spare, head: spare });
+    }
   } else {
     const head = pick(near(word === "beak" && !/bird|eagle|hawk|owl|raven|parrot|penguin|duck|heron|pelican|seagull|rooster|phoenix|griffin|pterodactyl/.test(said[2] || "") ? birds : kin.length ? kin : plain)), legs = (a) => (backed ? !(a.has & TWO) : !like.two === !(a.has & TWO));
     const fit = plain.filter((a) => a !== head && legs(a)), rest = plain.filter((a) => a !== head && !legs(a));
@@ -52,10 +66,10 @@ export const planOf = (zone, text) => {
   }
   const lend = (bit) => { const list = all.filter((a) => a.has & bit), own = list.filter((a) => a.z === zone), from = own.length ? own : list.filter((a, n) => a.z === list[Math.floor(chance() * list.length)].z), at = Math.floor(chance() * from.length); return [0, 1, 2].map((n) => from[(at + n) % from.length]).filter((a, n, l) => a && l.indexOf(a) === n); };
   const plan = {
-    zone, tries, look, word, tint, seed: Math.floor(chance() * 1e6), kind: said[2] || "", size: said[1] || "", body: !!like.body,
+    zone, tries, look, parts, seed: Math.floor(chance() * 1e6), kind: said[2] || "", size: said[1] || "", body: !!like.body,
     tail: pick(here.filter((a) => a.has & TAIL)) || null, colors: pick(PALETTES[zone]), turn: (chance() - 0.5) * 0.05,
-    wings: like.wings || look.wings || word === "wings" ? lend(WINGS) : null, horns: word === "horns" ? lend(HORNS) : null, tusks: word === "tusks" ? lend(TUSKS) : null, mane: word === "mane" || look.mane ? lend(MANE) : null,
-    id: `mix-${zone}-${first}`,
+    wings: like.wings || look.wings || has("wings") ? lend(WINGS) : null, horns: has("horns") ? lend(HORNS) : null, tusks: has("tusks") ? lend(TUSKS) : null, mane: has("mane") || look.mane ? lend(MANE) : null,
+    id: own ? `mix-${zone}-${name}/${text}` : `mix-${zone}-${first}`, scale: own ? own.size : 1, least: own ? 500 : 1,
   };
   plan.zones = [...new Set([zone, ...tries.flatMap((t) => [t.body.z, t.head.z]), ...[plan.tail, ...(plan.wings || []), ...(plan.horns || []), ...(plan.tusks || []), ...(plan.mane || [])].filter(Boolean).map((a) => a.z)])];
   return plan;
@@ -115,13 +129,15 @@ export const build = (plan, packs) => {
   const get = (one) => packs.get(one.z)[one.n];
   let best = null;
   for (const t of plan.tries) {
-    const body = get(t.body), head = get(t.head), fit = seat(body, head, plan.look.back);
+    const body = get(t.body), head = get(t.head), fit = trunkOf(body) >= plan.least || body === head ? seat(body, head, plan.look.back) : null;
     if (fit && (!best || fit.bad < best.bad)) best = { ...fit, body, head };
     if (best && best.bad < 1) break;
   }
   return best && finish(plan, best, get);
 };
 
+// How many blocks its body itself has: a shark is nearly all head.
+const trunkOf = (a) => { if (a.trunk === undefined) { a.trunk = 0; for (const c of a.blocks) if (c && a.cells[c - 1][1] === 0) a.trunk++; } return a.trunk; };
 const headOf = (a) => a.parts.findIndex((p) => p[1] === "head");
 const bodyCells = (a) => { const h = headOf(a), loose = new Set(["tail", "soft", "horn", "wing", "head", "ear"]); return pieceOf(a, (p, n) => !under(a, n, h) && !loose.has(p[1])); };
 // Tries a head on a body: where its own neck goes, then a little to each side of that.
@@ -146,7 +162,7 @@ const seat = (body, head, back) => {
 };
 
 const finish = (plan, { body, head, shift, cells: headCells, own: headOwn }, get) => {
-  const chance = dice(plan.id + "!"), { look, word, tint } = plan, base = bodyCells(body), clay = new Clay(boxOf(base)), hb = headOf(body), hh = headOf(head);
+  const chance = dice(plan.id + "!"), { look, parts: wears } = plan, has = (w) => wears.find((p) => p.word === w), toneOf = (w) => { const t = has(w)?.tint; return t ? { rgb: rgb(t.color), lit: t.lit } : null; }, base = bodyCells(body), clay = new Clay(boxOf(base)), hb = headOf(body), hh = headOf(head);
   // Its colors: what each job is painted, dark, middle and light.
   const [main, second, belly, bright] = (look.pal || plan.colors).map(rgb), third = Math.abs(light(second) - light(bright)) > 0.16 ? mix(second, bright, 0.5) : mix(second, [255, 255, 255], 0.45);
   const jobs = { [MAIN]: main, [SECOND]: second, [THIRD]: third, [BELLY]: belly, [ACCENT]: bright, [FOOT]: light(main) > 0.35 ? mix(main, [30, 20, 40], 0.66) : mix(main, [255, 240, 220], 0.45) };
@@ -176,7 +192,9 @@ const finish = (plan, { body, head, shift, cells: headCells, own: headOwn }, get
   const trunk = boxOf(base.filter((_, i) => base[i - (i % 5) + 4] === 0)), floor = boxOf(base).lo[1];
   // The head, with its ears and horns.
   const hid = [];
-  head.parts.forEach((p, n) => { if (under(head, n, hh)) { const j = jointOf(head, n); hid[n] = clay.part(n === hh ? "head" : p[0], p[1], n === hh ? 0 : hid[p[2]], j && j.map((v, k) => v + shift[k])); } });
+  // (One part's own parts can be listed before it: THORNMANE's mane comes before its head.)
+  const worn = (n) => { if (hid[n] !== undefined) return hid[n]; const p = head.parts[n], up = n === hh ? 0 : worn(p[2]), j = jointOf(head, n); return (hid[n] = clay.part(n === hh ? "head" : p[0], p[1], up, j && j.map((v, k) => v + shift[k]))); };
+  head.parts.forEach((p, n) => { if (under(head, n, hh)) worn(n); });
   put(head, headCells, shift, hid);
   const H = hid[hh], face = boxOf(headOwn); face.lo = face.lo.map((v, k) => v + shift[k]); face.hi = face.hi.map((v, k) => v + shift[k]);
   // What the body wore itself: a mane, plates, a cloak. Only where there is room for it.
@@ -191,8 +209,9 @@ const finish = (plan, { body, head, shift, cells: headCells, own: headOwn }, get
     worn++;
   }); return worn; };
   const winged = body.parts.some((p) => /^wing_[rl]$/.test(p[0]));
-  extras(body, (p, n) => n > 0 && !under(body, n, hb) && ["soft", "horn", "wing"].includes(p[1]) && !(word === "mane" && /^mane/.test(p[0])), [0, 0, 0], () => 0, null, 0.62);
-  if (word === "wings" || look.wings) clay.parts.forEach((p, n) => { if (/^wing_[rl]$/.test(p[0])) recolor(clay, n, rgb(typeof look.wings === "string" ? look.wings : tint ? tint.color : plan.colors[3]), tint && tint.lit); });
+  extras(body, (p, n) => n > 0 && !under(body, n, hb) && ["soft", "horn", "wing"].includes(p[1]) && !(has("mane") && /^mane/.test(p[0])), [0, 0, 0], () => 0, null, 0.62);
+  const feather = has("wings")?.tint;
+  if (has("wings") || look.wings) clay.parts.forEach((p, n) => { if (/^wing_[rl]$/.test(p[0])) recolor(clay, n, typeof look.wings === "string" ? rgb(look.wings) : feather ? rgb(feather.color) : look.pal ? bright : rgb(plan.colors[3]), feather && feather.lit); });
 
   // A pair, or one in the middle, lent by another Welter: it is moved in until it holds on.
   const lent = (list, ...how) => list.some((from) => lentBy(from, ...how));
@@ -210,18 +229,17 @@ const finish = (plan, { body, head, shift, cells: headCells, own: headOwn }, get
       return null;
     }, () => parent, tone, 0.45);
   };
-  const tone = tint && { rgb: rgb(tint.color), lit: tint.lit };
   const headBox = { head: true, box: { ...face, size: face.hi.map((h, k) => h - face.lo[k]) } };
-  if (plan.horns) { if (clay.parts.some((p) => /^(horn|antler)/.test(p[0]) && p[2] === H)) clay.parts.forEach((p, n) => { if (/^(horn|antler)/.test(p[0])) recolor(clay, n, tone.rgb, tone.lit); }); else if (!lent(plan.horns, (p) => /^(horn|antler)/.test(p[0]), H, 7, [0, -1, 0], tone, headBox)) grow(clay, H, face, tone, true); }
-  if (plan.tusks) { if (clay.parts.some((p) => /^tusk/.test(p[0]))) clay.parts.forEach((p, n) => { if (/^tusk/.test(p[0])) recolor(clay, n, tone.rgb, tone.lit); }); else if (!lent(plan.tusks, (p) => /^tusk/.test(p[0]), H, 5, [0, 0, -1], tone, headBox)) grow(clay, H, face, tone, false); }
-  if (plan.wings && !winged) lent(plan.wings, (p) => /^wing_[rl]$/.test(p[0]), 0, 9, [-1, 0, 0], typeof look.wings === "string" ? { rgb: rgb(look.wings) } : word === "wings" ? tone : null, { box: trunk });
+  if (plan.horns) { if (clay.parts.some((p) => /^(horn|antler)/.test(p[0]) && p[2] === H)) clay.parts.forEach((p, n) => { if (/^(horn|antler)/.test(p[0])) recolor(clay, n, toneOf("horns").rgb, toneOf("horns").lit); }); else if (!lent(plan.horns, (p) => /^(horn|antler)/.test(p[0]), H, 7, [0, -1, 0], toneOf("horns"), headBox)) grow(clay, H, face, toneOf("horns"), true); }
+  if (plan.tusks) { if (clay.parts.some((p) => /^tusk/.test(p[0]))) clay.parts.forEach((p, n) => { if (/^tusk/.test(p[0])) recolor(clay, n, toneOf("tusks").rgb, toneOf("tusks").lit); }); else if (!lent(plan.tusks, (p) => /^tusk/.test(p[0]), H, 5, [0, 0, -1], toneOf("tusks"), headBox)) grow(clay, H, face, toneOf("tusks"), false); }
+  if (plan.wings && !winged) lent(plan.wings, (p) => /^wing_[rl]$/.test(p[0]), 0, 9, [-1, 0, 0], typeof look.wings === "string" ? { rgb: rgb(look.wings) } : toneOf("wings"), { box: trunk });
   if (plan.mane) {
-    plan.mane.some((one) => { const a = get(one), ja = jointOf(a, headOf(a)), jb = clay.parts[H][3], color = look.mane ? { rgb: rgb(look.mane) } : tone;
+    plan.mane.some((one) => { const a = get(one), ja = jointOf(a, headOf(a)), jb = clay.parts[H][3], color = look.mane ? { rgb: rgb(look.mane) } : toneOf("mane");
     return extras(a, (p) => /^mane(_[rl])?$/.test(p[0]), [0, Math.round(jb[1] - ja[1]), Math.round(jb[2] - ja[2])], () => 0, color, 0.25); });
   }
   // The tail: another Welter's, unless this one is known by its own.
   const own = body.parts.findIndex((p) => p[1] === "tail"), t = plan.tail && get(plan.tail), other = t ? t.parts.findIndex((p) => p[1] === "tail") : -1;
-  const place = own >= 0 ? jointOf(body, own) : [0, trunk.lo[1] + trunk.size[1] * 0.55, trunk.lo[2]], glow = look.tailGlow && { rgb: rgb(look.tailGlow), lit: true }, paintTail = glow || (word === "tail" ? tone : null);
+  const place = own >= 0 ? jointOf(body, own) : [0, trunk.lo[1] + trunk.size[1] * 0.55, trunk.lo[2]], glow = look.tailGlow && { rgb: rgb(look.tailGlow), lit: true }, paintTail = glow || toneOf("tail");
   let tail = false;
   const hang = (a, n, far) => {
     const cells = pieceOf(a, (_, k) => k === n), j = jointOf(a, n);
@@ -239,14 +257,19 @@ const finish = (plan, { body, head, shift, cells: headCells, own: headOwn }, get
   else if (other >= 0) tail = hang(t, other, 9);
   if (!tail && look.tail !== "lolly" && own >= 0) { const names = []; names[own] = clay.part("tail", "tail", 0, jointOf(body, own)); put(body, pieceOf(body, (_, k) => k === own), [0, 0, 0], names, paintTail); }
 
-  const world = { clay, H, trunk, face, floor, colors: { main, second, belly, bright }, seed: plan.seed, chance, two: body.two, tint: tone };
-  coat(world, look, word);
-  if (["fangs", "jaws", "teeth"].includes(word)) fangs(world, word === "fangs" ? 1 : 2, tone);
-  if (["claws", "hooves"].includes(word)) feet(world, word, tone);
-  if (word === "beak") beak(world, tone);
-  if (word === "shell") shell(world, tone);
-  if (look.back) onBack(world, look.back);
+  const world = { clay, H, trunk, face, floor, colors: { main, second, belly, bright }, seed: plan.seed, chance, two: body.two, tint: toneOf("scales") };
+  coat(world, look, has("scales") && "scales");
+  for (const w of ["fangs", "jaws", "teeth"]) if (has(w)) { fangs(world, w === "fangs" ? 1 : 2, toneOf(w)); break; }
+  for (const w of ["claws", "hooves"]) if (has(w)) feet(world, w, toneOf(w) || { rgb: bright });
+  if (has("beak")) beak(world, toneOf("beak"));
+  if (has("shell")) shell(world, toneOf("shell") || { rgb: second });
+  if (look.headTint) dyeHead(world, look.headTint);
+  if (look.face) onFace(world, look.face);
+  if (look.eyeCount !== undefined) eyesOf(world, look.eyeCount, look.eyes);
+  if (look.back) onBack(world, look.back, look.spikes);
   if (look.on) onHead(world, look.on);
+  if (look.shades) shades(world);
+  if (look.heads > 1) heads(world, look.heads);
   return pack(plan, clay, body, look);
 };
 
@@ -337,7 +360,7 @@ const lolly = (clay, [, y0, z0], trunk) => {
 // The top of its back at a place along it, where nothing hangs over it.
 const backAt = ({ clay, trunk }, z, x = 0) => { for (let y = clay.hi[1] - 1; y > trunk.lo[1]; y--) { const p = clay.partAt(clay.at(x, y, z)); if (p >= 0) return p === 0 || clay.parts[p][1] === "soft" ? [y + 1, p] : null; } return null; };
 const spot = (w, along) => { const { trunk } = w, z = Math.round(trunk.lo[2] + trunk.size[2] * along); for (let d = 0; d < 14; d++) for (const s of [z - d, z + d]) { const t = s >= trunk.lo[2] + 2 && s < trunk.hi[2] - 2 && backAt(w, s); if (t) return [t[0], s, t[1]]; } return null; };
-const onBack = (w, what) => {
+const onBack = (w, what, ink) => {
   const { clay, trunk } = w, c = (hex, lit) => clay.mat(rgb(hex), WHITE, 0, lit);
   const many = (places, f) => places.forEach((along, n) => { const s = spot(w, along); if (s) f(s[0], s[1], s[2], n); });
   const round = (part, mat, x, y, z, r, high = 1) => { for (let a = -Math.ceil(r); a < r; a++) for (let b = -Math.ceil(r); b < r; b++) if (Math.hypot(a + 0.5, b + 0.5) <= r) clay.box(part, mat, x + a, x + a + 1, y, y + high, z + b, z + b + 1); };
@@ -348,6 +371,8 @@ const onBack = (w, what) => {
   if (what === "lily") { const [g, d, p1, y1] = [c("#4fc23a"), c("#2f8a2e"), c("#ff8ac8"), c("#ffe04a")]; many([0.16, 0.45, 0.74], (y, z, p, n) => { const x = [wide - 1, -wide + 1, 0][n]; round(p, n % 2 ? d : g, x, y, z, 6); round(p, n % 2 ? g : d, x, y + 1, z, 3.2); if (n !== 1) { round(p, p1, x, y + 2, z, 2.6, 2); clay.box(p, y1, x - 1, x + 1, y + 4, y + 5, z - 1, z + 1); } }); }
   if (what === "shroom") { const [s, r, d] = [c("#fff2dc"), c("#f0322b"), c("#ffffff")]; many([0.14, 0.42, 0.7], (y, z, p, n) => { const x = [wide, -wide, 0][n], k = n === 1 ? 1 : 0; clay.box(p, s, x - 1, x + 1, y - 2, y + 4 + k, z - 1, z + 1); round(p, r, x, y + 4 + k, z, 4.6, 2); round(p, r, x, y + 6 + k, z, 3.3, 2); for (const [a, b] of [[-3, -1], [2, 1], [-1, 3], [0, -4]]) clay.box(p, d, x + a, x + a + 1, y + 5 + k, y + 6 + k, z + b, z + b + 1, true); clay.box(p, d, x - 1, x + 1, y + 8 + k, y + 9 + k, z - 1, z + 1); }); }
   if (what === "coral") { const sets = ["#ff5d7e", "#ffb13d", "#b46aff"]; many([0.14, 0.42, 0.7], (y, z, p, n) => { const a = c(sets[n]), x = [wide, -wide, 0][n]; clay.box(p, a, x - 1, x + 1, y - 2, y + 10, z - 1, z + 1); clay.box(p, a, x - 5, x - 1, y + 4, y + 6, z - 1, z + 1); clay.box(p, a, x - 5, x - 3, y + 6, y + 10, z - 1, z + 1); clay.box(p, a, x + 1, x + 4, y + 2, y + 4, z - 1, z + 1); clay.box(p, a, x + 3, x + 5, y + 4, y + 8, z - 1, z + 1); clay.box(p, a, x - 1, x + 1, y + 6, y + 8, z + 1, z + 5); clay.box(p, a, x - 1, x + 1, y + 8, y + 12, z + 3, z + 5); }); }
+  if (what === "spines") { const a = c(ink), b = clay.mat(shaded(rgb(ink), -1)); for (let z = trunk.lo[2] + 2, n = 0; z < trunk.hi[2] - 3; z += 5, n++) { const t = backAt(w, z); if (!t) continue; const high = 7 + (n % 2) * 3; for (let h = -2; h < high; h++) { const r = h > high - 3 ? 1 : 2; clay.box(t[1], h < 1 ? b : a, -r, r, t[0] + h, t[0] + h + 1, z - r, z + r); } } }
+  if (what === "cannon") { const s = spot(w, 0.45); if (s) { const [a, b, g] = [c("#3a4256"), c("#5a6478"), c("#ffc22e")], y = s[0] + 6; const tube = (mat, z0, z1, rad, hole = 0) => { for (let u = -7; u < 7; u++) for (let v = -7; v < 7; v++) { const d = Math.hypot(u + 0.5, v + 0.5); if (d <= rad && d >= hole) clay.box(s[2], mat, u, u + 1, y + v, y + v + 1, s[1] + z0, s[1] + z1); } }; clay.box(s[2], c("#8a5a34"), -6, 6, s[0] - 2, s[0] + 3, s[1] - 7, s[1] + 5); tube(a, -9, 12, 4.6); tube(b, -11, -9, 3); tube(g, -3, -1, 5.4); tube(g, 7, 9, 5.4); tube(b, 12, 16, 6, 3.4); tube(c("#14161e"), 12, 13, 3.4); } }
   if (what === "peak") { const s = spot(w, 0.36); if (s) { const [a, b, e] = [c("#8a8f9a"), c("#6a7080"), c("#ffffff")]; for (let h = 0; h < 15; h++) round(s[2], h > 9 ? e : noise(h, w.seed, 1) > 0.5 ? a : b, 0, s[0] - 2 + h, s[1], 9.5 - h * 0.62); round(s[2], a, 5, s[0] - 2, s[1] - 7, 5, 4); round(s[2], e, 5, s[0] + 2, s[1] - 7, 3.2, 2); } }
   if (what === "gems") { const sets = [["#c07aff", "#e8c8ff"], ["#5ad8ff", "#c8f4ff"], ["#ff7ad0", "#ffd0f0"]]; many([0.12, 0.36, 0.6, 0.8], (y, z, p, n) => { const [a, b] = sets[n % 3].map((h) => c(h, 1)), x = [wide - 1, -wide + 1, 2, -2][n], high = [9, 12, 8, 7][n]; clay.box(p, a, x - 2, x + 2, y - 2, y + high, z - 2, z + 2); clay.box(p, b, x - 1, x + 1, y + high, y + high + 3, z - 1, z + 1); clay.box(p, b, x - 2, x - 1, y, y + high - 2, z + 1, z + 2, true); }); }
   if (what === "plates") { const a = clay.mat(w.colors.bright), b = clay.mat(shaded(w.colors.bright, -1)); for (let z = trunk.lo[2] + 3, n = 0; z < trunk.hi[2] - 4; z += 7, n++) { const t = backAt(w, z); if (!t) continue; const high = 6 + Math.round(5 * Math.sin(Math.PI * clamp((z - trunk.lo[2]) / trunk.size[2], 0, 1))), x = n % 2 ? 1 : -3; for (let h = -2; h < high; h++) { const r = Math.round(3.6 * Math.min(1, (high - h) / 5)); clay.box(t[1], h > high - 3 ? b : a, x, x + 2, t[0] + h, t[0] + h + 1, z - r, z + r); } } }
@@ -364,7 +389,84 @@ const onHead = (w, what) => {
   if (what === "star") { const a = c("#ff8a3a"), b = c("#ffd08a"); for (let u = -9; u < 9; u++) for (let v = -9; v < 9; v++) { const d = Math.hypot(u + 0.5, v + 0.5), g = Math.atan2(u + 0.5, v + 0.5), far = 4.2 + 5 * Math.max(0, Math.cos(g * 5)) ** 2; if (d <= far) clay.box(H, d < 2 || (Math.cos(g * 5) > 0.9 && (d | 0) % 2) ? b : a, u, u + 1, top - 1, top + 2, mid + v, mid + v + 1); } }
   if (what === "cap") { disc(c("#fff2dc"), top - 1, r * 0.6, 3); disc(c("#f0322b"), top + 1, r * 1.35, 2); disc(c("#f0322b"), top + 3, r * 1.15, 2); disc(c("#f0322b"), top + 5, r * 0.8, 2); for (let n = 0; n < 7; n++) { const g = n * 0.9, d = r * 1.02; clay.box(H, c("#ffffff"), Math.round(Math.cos(g) * d) - 1, Math.round(Math.cos(g) * d) + 1, top + 3, top + 5, mid + Math.round(Math.sin(g) * d) - 1, mid + Math.round(Math.sin(g) * d) + 1, true); } disc(c("#ffffff"), top + 7, 1.8); }
   if (what === "crown") { disc(c("#ffc21a"), top - 2, r, 5, r - 2); disc(c("#d8901e"), top - 2, r, 1, r - 2); for (let n = 0; n < 8; n++) { const g = (n * Math.PI) / 4 + 0.39, x = Math.round(Math.cos(g) * (r - 1)), z = mid + Math.round(Math.sin(g) * (r - 1)); clay.box(H, c("#ffc21a"), x - 1, x + 1, top + 3, top + 7, z - 1, z + 1); clay.box(H, c(n % 2 ? "#ff3a5a" : "#3ad8ff", 1), x - 1, x + 1, top + 7, top + 9, z - 1, z + 1); } }
+  const wide = clamp(half * 1.2, 7, 14);
+  if (what === "tophat" || what === "pirate" || what === "cowboy" || what === "santa") {
+    const a = c({ tophat: "#26242e", pirate: "#26242e", cowboy: "#9a6232", santa: "#e8322e" }[what]), b = c({ tophat: "#e8322e", pirate: "#ffc21a", cowboy: "#5a3418", santa: "#ffffff" }[what]);
+    disc(what === "santa" ? b : a, top - 1, what === "santa" ? r : wide, what === "santa" ? 3 : 2); disc(b, top + 1, r * 0.78, 2);
+    if (what === "santa") { for (let n = 0; n < 11; n++) disc(a, top + 2 + n, r * 0.76 * (1 - n / 13)); clay.box(H, b, -2, 2, top + 12, top + 16, mid - 2, mid + 2, true); }
+    else disc(a, top + 3, r * 0.74, what === "tophat" ? 9 : 5);
+    if (what === "cowboy" || what === "pirate") for (const s of [1, -1]) clay.box(H, a, s > 0 ? Math.round(wide) - 2 : -Math.round(wide), s > 0 ? Math.round(wide) : -Math.round(wide) + 2, top, top + 4, mid - 5, mid + 5);
+    if (what === "pirate") { const f = mid + Math.round(r * 0.74), k = c("#ffffff"); clay.box(H, k, -2, 2, top + 4, top + 8, f - 1, f + 1, true); clay.box(H, c("#26242e"), -2, -1, top + 5, top + 6, f, f + 2, true); clay.box(H, c("#26242e"), 1, 2, top + 5, top + 6, f, f + 2, true); }
+  }
+  if (what === "party" || what === "wizard") { const a = c(what === "party" ? "#ff4a8a" : "#4a3ac8"), b = c(what === "party" ? "#3ad8ff" : "#ffd22e", what !== "party"), tall = what === "party" ? 14 : 19; if (what === "wizard") disc(a, top - 1, wide, 2); for (let n = 0; n < tall; n++) disc(what === "party" && n % 4 < 2 ? b : a, top + n, Math.max(1, r * 0.8 * (1 - n / tall))); if (what === "party") clay.box(H, c("#ffe14a"), -2, 2, top + tall - 1, top + tall + 3, mid - 2, mid + 2, true); else for (const [u, h] of [[-3, 4], [2, 7], [-1, 11]]) clay.box(H, b, u, u + 2, top + h, top + h + 2, mid, mid + Math.round(r), false); }
+  if (what === "halo") disc(c("#ffe88a", 1), top + 5, r * 0.95, 2, r * 0.95 - 2.4);
+  if (what === "bow") { const a = c("#ff4a8a"), b = c("#ffb8d4"); for (const s of [1, -1]) for (let n = 1; n < 8; n++) { const h = Math.round(1 + n * 0.55); clay.box(H, a, s > 0 ? n : -n - 1, s > 0 ? n + 1 : -n, top + 2 - h, top + 3 + h, mid - 1, mid + 2); } clay.box(H, b, -2, 2, top, top + 5, mid - 2, mid + 3, true); }
+  if (what === "antenna") for (const s of [1, -1]) { const x = Math.round(half * 0.45); for (let n = -1; n < 9; n++) { const u = x + (n >> 2); clay.box(H, c("#5a6478"), s > 0 ? u : -u - 1, s > 0 ? u + 1 : -u, top + n, top + n + 1, mid, mid + 1); } const u = x + 2; clay.box(H, c("#ffe14a", 1), s > 0 ? u - 1 : -u - 2, s > 0 ? u + 2 : -u + 1, top + 8, top + 11, mid - 1, mid + 2); }
   if (what === "helmet") { const a = c("#c8963a"), b = c("#8a5f22"), kind = (m) => clay.kind(m, H); clay.skin((i, x, y, z, k) => { if (k[1] === H && y > top - Math.max(5, (face.hi[1] - face.lo[1]) * 0.34) && clay.mats[k[0]][3] !== EYE) clay.v[i] = kind(a); }); disc(a, top, r * 0.8, 2); disc(b, top, r * 0.95, 1); for (let z = -r; z < r; z++) { const h = 7 * Math.sqrt(Math.max(0, 1 - (z / r) ** 2)); clay.box(H, c("#e0322b"), -1, 1, top + 1, top + 3 + Math.round(h), mid + Math.round(z), mid + Math.round(z) + 1); } }
+};
+
+// ------------------------------------------------- what only visitors ask for
+const isHead = (clay, H) => { const all = clay.parts.map((p, n) => { let k = n; while (k >= 0 && k !== H) k = clay.parts[k][2]; return k === H; }); return (n) => all[n]; };
+// The front of its face in a column, and where its eyes are.
+const frontOf = ({ clay, H, face }, x, y) => { for (let z = face.hi[2] + 1; z > face.lo[2]; z--) if (clay.partAt(clay.at(x, y, z)) === H) return z; return null; };
+const lookAt = (w) => { const { clay, H, face } = w; let n = 0, y = 0, x = 0; clay.skin((i, a, b, c, k) => { if (k[1] === H && clay.mats[k[0]][3] === EYE) { n++; y += b; x += Math.abs(a + 0.5); } }); return n ? { y: Math.round(y / n), x: Math.round(x / n) } : { y: Math.round(face.lo[1] + (face.hi[1] - face.lo[1]) * 0.6), x: 4 }; };
+const dyeHead = ({ clay, H }, tint) => { const to = rgb(tint.color), on = isHead(clay, H); clay.skin((i, x, y, z, k) => { const m = clay.mats[k[0]]; if (on(k[1]) && m[3] <= FOOT) clay.v[i] = clay.kind(clay.mat(shaded(to, m[4]), WHITE, m[4], tint.lit), k[1]); }); };
+const shut = ({ clay, H, colors }) => { const skin = clay.mat(colors.main, MAIN, 0); clay.skin((i, x, y, z, k) => { if (k[1] === H && clay.mats[k[0]][3] === EYE) clay.v[i] = clay.kind(skin, H); }); };
+const eyeAt = (w, x, y, r, z, hex) => { const { clay, H } = w, white = clay.mat([255, 255, 255], EYE), ink = clay.mat(hex ? rgb(hex) : [24, 18, 30], EYE, 0, !!hex); for (let a = -r; a < r; a++) for (let b = -r; b < r; b++) { const d = Math.hypot(a + 0.5, b + 0.5); if (d > r) continue; clay.box(H, white, x + a, x + a + 1, y + b, y + b + 1, z - 1, z + 1, true); if (d <= r * 0.56) clay.box(H, ink, x + a, x + a + 1, y + b, y + b + 1, z + 1, z + 2, true); } };
+const eyesOf = (w, n, hex) => {
+  const { face } = w, { y, x } = lookAt(w), half = Math.round((face.hi[0] - face.lo[0]) / 2), put = (u, v, r) => { const z = frontOf(w, u < 0 ? u : Math.min(u, half - 1), v); if (z !== null) eyeAt(w, u, v, r, z + 1, hex); };
+  if (n === 2) return;
+  if (n < 2) { shut(w); if (n) put(0, y, clamp(Math.round(half * 0.5), 4, 7)); return; }
+  const up = Math.min(y + 5, face.hi[1] - 3);
+  put(0, up, 3);
+  if (n > 3) for (const s of [1, -1]) put(s * Math.min(x + 3, half - 3), up, 2);
+  if (n > 5) for (const s of [1, -1]) put(s * Math.min(x + 2, half - 3), Math.max(y - 5, face.lo[1] + 2), 2);
+};
+const shades = (w) => { const { clay, H, face } = w, { y } = lookAt(w), half = Math.round((face.hi[0] - face.lo[0]) / 2), a = clay.mat([24, 22, 34], DARK), b = clay.mat([120, 200, 255], DARK, 1, 1); for (let x = -half + 1; x < half - 1; x++) { const z = frontOf(w, x, y); if (z === null) continue; const mid = Math.abs(x + 0.5) < 1.2, glass = !mid && Math.abs(x + 0.5) < half * 0.82; clay.box(H, a, x, x + 1, y + (glass ? -2 : 0), y + 2, z + 1, z + 3, true); if (glass && ((x + 40) % Math.max(4, half) === 1)) clay.box(H, b, x, x + 1, y, y + 1, z + 3, z + 4, true); } };
+// A round (or square) thing where its face was: a wheel, a pizza, a clock.
+const FACES = {
+  wheel: { rim: "#26282f", edge: 4, deep: 5, fill: "#b8c0cc", hub: "#ffc22e", spokes: ["#5a6478", 6], tread: "#4a4e5a" }, gear: { rim: "#8a94a4", edge: 3, deep: 3, fill: "#b8c4d2", hub: "#5a6478", rays: ["#8a94a4", 10, 3] }, pizza: { rim: "#c8782e", edge: 3, deep: 3, fill: "#ffcf4a", spots: ["#d8321e", "#d8321e", "#3f9a3a"] }, clock: { rim: "#8a5a34", edge: 2, deep: 3, fill: "#fff8e8", marks: "#26242e" }, cookie: { rim: "#b87a3a", edge: 2, deep: 3, fill: "#d89a52", spots: ["#4a2818", "#4a2818"] },
+  donut: { rim: "#d89a52", edge: 2, deep: 4, fill: "#ff8ac4", spots: ["#ffffff", "#ffe04a", "#3ad8ff"] }, sun: { rim: "#ffb01e", edge: 2, deep: 2, fill: "#ffe04a", lit: true, rays: ["#ff9a1e", 12, 4] }, flower: { rim: "#ffd22e", edge: 1, deep: 2, fill: "#ffc22e", rays: ["#ff6ab0", 8, 6] }, moon: { rim: "#d8dce8", edge: 2, deep: 3, fill: "#eef0f8", spots: ["#c0c6d8", "#b0b8cc"] }, basketball: { rim: "#ff8a2e", edge: 1, deep: 5, fill: "#ff8a2e", cross: "#26242e" }, soccer: { rim: "#f4f4f8", edge: 1, deep: 5, fill: "#f8f8fc", spots: ["#26242e", "#26242e"] },
+  target: { rim: "#e8322e", edge: 3, deep: 2, fill: "#ffffff", hub: "#e8322e" }, button: { rim: "#3a8af5", edge: 2, deep: 2, fill: "#5aa8ff" }, coin: { rim: "#d8901e", edge: 2, deep: 2, fill: "#ffc82e" }, mirror: { rim: "#ffc22e", edge: 2, deep: 2, fill: "#d8f4ff" }, waffle: { rim: "#b8742a", edge: 2, deep: 3, fill: "#e8a84a", grid: "#b8742a" }, planet: { rim: "#5a6af0", edge: 2, deep: 5, fill: "#7a8aff", ring: "#ffd28a" }, pumpkin: { rim: "#e8701a", edge: 2, deep: 6, fill: "#ff8a1e", glow: true }, skull: { rim: "#e8e2d0", edge: 2, deep: 4, fill: "#fbf7ea", glow: true }, eyeball: { rim: "#f0f0f6", edge: 2, deep: 6, fill: "#ffffff", one: true }, tv: { rim: "#2a2e3a", edge: 3, deep: 4, fill: "#3ad8f0", lit: true, square: true },
+};
+const onFace = (w, what) => {
+  const { clay, H, face, floor } = w, f = FACES[what], half = (face.hi[0] - face.lo[0]) / 2, r = clamp(Math.round(Math.max(half, (face.hi[1] - face.lo[1]) / 2) * 1.25), 13, 19), cy = Math.max(Math.round((face.lo[1] + face.hi[1]) / 2), floor + r + 1), z0 = face.hi[2] - 2, z1 = z0 + f.deep;
+  const c = (h, glow) => clay.mat(rgb(h), WHITE, 0, glow), put = (mat, a, b, from, to) => clay.box(H, mat, a, a + 1, cy + b, cy + b + 1, from, to, true), all = r + (f.rays ? f.rays[2] : 0) + (f.ring ? 7 : 1);
+  shut(w);
+  for (let a = -all; a < all; a++) for (let b = -all; b < all; b++) {
+    const u = a + 0.5, v = b + 0.5, d = f.square ? Math.max(Math.abs(u), Math.abs(v) * 1.2) : Math.hypot(u, v), g = Math.atan2(v, u) / 6.2832 + 1;
+    if (d > r) { if (f.rays && !f.square) { const t = Math.abs((g * f.rays[1]) % 1 - 0.5) * 2; if (d < r + f.rays[2] && t > (f.rays[2] > 5 ? 0.16 : 0.42)) put(c(f.rays[0], f.lit), a, b, z0, z1 - 1); } if (f.ring && Math.abs(v - u * 0.25) < 1.6 && d < r + 7) put(c(f.ring), a, b, z0 + 1, z1 + 1); continue; }
+    if (f.tread && d > r - 1.2 && (g * 20) % 1 < 0.5) { put(c(f.tread), a, b, z0 + 1, z1 - 1); continue; }
+    if (d > r - f.edge) { put(c(f.rim, f.lit && !f.square), a, b, z0, z1); continue; }
+    let mat = c(f.fill, f.lit);
+    if (f.spokes) { mat = (g * f.spokes[1]) % 1 < 0.34 ? c(f.fill) : c(f.spokes[0]); }
+    if (f.spots && noise(Math.floor((a + 40) / 4), Math.floor((b + 40) / 4), 7) > 0.66 && Math.hypot((a + 40) % 4 - 1.5, (b + 40) % 4 - 1.5) < 1.9) mat = c(f.spots[(Math.floor((a + 40) / 4) + Math.floor((b + 40) / 4)) % f.spots.length]);
+    if (f.cross && (Math.abs(u) < 1 || Math.abs(v) < 1 || Math.abs(Math.abs(u) - r * 0.62 - v * v * 0.02) < 0.8)) mat = c(f.cross);
+    if (f.grid && ((a + 40) % 5 === 0 || (b + 40) % 5 === 0)) mat = c(f.grid);
+    if (f.marks && d > r - f.edge - 2.4 && Math.abs((g * 12) % 1 - 0.5) > 0.36) mat = c(f.marks);
+    if (f.marks && ((Math.abs(u) < 1 && v > 0 && v < r * 0.6) || (Math.abs(v) < 1 && u > 0 && u < r * 0.45))) mat = c(f.marks);
+    put(mat, a, b, z0, z1 - 1);
+  }
+  if (f.hub) for (let a = -3; a < 3; a++) for (let b = -3; b < 3; b++) if (Math.hypot(a + 0.5, b + 0.5) <= 3) put(c(f.hub), a, b, z1 - 1, z1 + 1);
+  // Its eyes and a mouth, on the front of it.
+  const e = Math.max(2, Math.round(r * 0.2)), x = Math.round(r * 0.42), up = cy + Math.round(r * 0.28);
+  if (f.one) { eyeAt(w, 0, cy, Math.round(r * 0.56), z1 - 1, "#3a8af5"); return; }
+  if (f.glow) { const hole = what === "skull" ? clay.mat([26, 20, 30], EYE) : clay.mat([255, 226, 74], EYE, 0, 1), k = e + 1; for (const s of [1, -1]) for (let n = 0; n < k * 2; n++) clay.box(H, hole, s * x - Math.ceil(k * (1 - n / (k * 2.4))), s * x + Math.ceil(k * (1 - n / (k * 2.4))), up - k + n, up - k + n + 1, z1 - 2, z1, true); for (let n = -3; n < 3; n++) clay.box(H, hole, n * 2 + (n < 0 ? 0 : 0), n * 2 + 2, cy - Math.round(r * 0.5) + (n & 1), cy - Math.round(r * 0.5) + 2 + (n & 1), z1 - 2, z1, true); return; }
+  for (const s of [1, -1]) eyeAt(w, s * x, up, e + 1, z1);
+  const mouth = clay.mat([60, 20, 30], DARK); for (let n = -4; n < 4; n++) clay.box(H, mouth, n, n + 1, cy - Math.round(r * 0.46) + (Math.abs(n + 0.5) > 2.6 ? 1 : 0), cy - Math.round(r * 0.46) + 2 + (Math.abs(n + 0.5) > 2.6 ? 1 : 0), z1 - 1, z1 + 1, true);
+};
+// More heads, next to the first: all it has on its head comes along.
+const heads = (w, n) => {
+  const { clay, H, face } = w, on = isHead(clay, H), cells = [], wide = Math.round((face.hi[0] - face.lo[0]) * 0.94), high = Math.round((face.hi[1] - face.lo[1]) * 0.8);
+  for (let z = 0, i = 0; z < clay.s[2]; z++) for (let y = 0; y < clay.s[1]; y++) for (let x = 0; x < clay.s[0]; x++, i++) { const c = clay.v[i]; if (c && on(clay.kinds[c][1])) { cells.push(x + clay.lo[0], y + clay.lo[1], z + clay.lo[2], c); clay.v[i] = 0; } }
+  const half = Math.round(wide / 2), to = n === 2 ? [[-half, 0, 0], [half, 0, 0]] : [[0, 0, 0], [wide, -2, -3], [-wide, -2, -3], [half, high, -5], [-half, high, -5]].slice(0, n), old = clay.parts.map((p) => [...p]);
+  to.forEach((d, k) => {
+    const names = [];
+    old.forEach((p, m) => { if (!on(m)) return; const j = p[3] && [p[3][0] + d[0], p[3][1] + d[1], p[3][2] + d[2]]; if (!k) { clay.parts[m][3] = j; names[m] = m; } else names[m] = clay.part(`${p[0]}_${k}`, p[1], m === H ? 0 : names[p[2]], j, p[4]); });
+    for (let i = 0; i < cells.length; i += 4) { const at = clay.at(cells[i] + d[0], cells[i + 1] + d[1], cells[i + 2] + d[2]); if (at >= 0 && !clay.v[at]) { const [m, p] = clay.kinds[cells[i + 3]]; clay.v[at] = clay.kind(m, names[p]); } }
+    // (A neck, where it would hang in the air.)
+    if (d[0] && n > 2) { const j = old[H][3], s = d[0] > 0 ? 1 : -1, a = clay.mat(w.colors.main, MAIN), y = Math.round(j[1]) + (d[1] > 0 ? 4 : 0); for (let u = 0; u < Math.abs(d[0]); u++) { const v = Math.round((u / Math.abs(d[0])) * d[1]); clay.box(0, a, s * u - 2, s * u + 2, y + v - 3, y + v + 2, Math.round(j[2]) - 2, Math.round(j[2]) + 3); } }
+  });
 };
 
 // ---------------------------------------------------------------- done
@@ -374,8 +476,8 @@ const pack = (plan, clay, body, look) => {
   const count = clay.parts.map(() => 0);
   for (let i = 0; i < clay.v.length; i++) { const p = clay.partAt(i); if (p >= 0) count[p]++; }
   const into = clay.parts.map((_, n) => n), joints = () => clay.parts.reduce((n, p, k) => n + (into[k] === k && count[k] ? (p[1] === "leg" && p[4] ? 2 : 1) : 0), 0);
-  for (const kind of ["soft", "horn", "ear"]) for (let n = clay.parts.length - 1; n > 0 && joints() > MOST; n--) if (clay.parts[n][1] === kind && into[n] === n && !clay.parts.some((p, k) => p[2] === n && into[k] === k && count[k])) { into[n] = clay.parts[n][2]; while (into[into[n]] !== into[n]) into[n] = into[into[n]]; }
-  const keep = clay.parts.map((_, n) => into[n] === n && count[n] > 0), number = []; let next = 0;
+  for (const kind of ["soft", "horn", "ear", "wing", "head"]) for (let n = clay.parts.length - 1; n > 0 && joints() > MOST; n--) if (clay.parts[n][1] === kind && into[n] === n && !clay.parts.some((p, k) => p[2] === n && into[k] === k && count[k])) { into[n] = clay.parts[n][2]; while (into[into[n]] !== into[n]) into[n] = into[into[n]]; }
+  const keep = clay.parts.map((_, n) => into[n] === n && (count[n] > 0 || n === 0)), number = []; let next = 0;
   clay.parts.forEach((_, n) => { if (keep[n]) number[n] = next++; });
   const home = (n) => { while (!keep[n]) n = into[n] !== n ? into[n] : clay.parts[n][2]; return number[n]; };
   const { v, s, up, on } = clay, lo = [s[0], s[1], s[2]], hi = [0, 0, 0];
@@ -388,5 +490,5 @@ const pack = (plan, clay, body, look) => {
     blocks[o] = seen.get(c);
   }
   const parts = clay.parts.filter((_, n) => keep[n]).map(([name, kind, parent, j, knee]) => [name, kind, parent < 0 ? -1 : home(parent), j && [j[0] + off, j[1], j[2]], knee]);
-  return { id: plan.id, key: plan.id, size, lo: [lo[0] + clay.lo[0] + off, lo[1] + clay.lo[1], lo[2] + clay.lo[2]], mid: off, gait: body.gait, two: body.two, shiny: null, green: null, mats: clay.mats, parts, cells, blocks, alpha: look.alpha || 1, aura: look.aura || null, float: look.float || null, hover: !!look.hover };
+  return { id: plan.id, key: plan.id, size, lo: [lo[0] + clay.lo[0] + off, lo[1] + clay.lo[1], lo[2] + clay.lo[2]], mid: off, gait: body.gait, two: body.two, shiny: null, green: null, mats: clay.mats, parts, cells, blocks, alpha: look.alpha || 1, aura: look.aura || null, scale: plan.scale || 1, float: look.float || null, hover: !!look.hover };
 };
